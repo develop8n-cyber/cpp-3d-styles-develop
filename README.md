@@ -55,6 +55,10 @@ Already have a look in mind? Pick a clip in the [viewer](https://cpp-3d-styles.p
 
 [Agent instructions](AGENTS.md) · [Render a frame yourself](docs/maintainers.md#render-a-frame-yourself)
 
+## Render on GitHub Actions
+
+This fork includes a workflow to render any numbered style from 1 to 630 on a GitHub-hosted runner. See [GitHub rendering instructions](GITHUB_RENDERING.md) and open the **Actions** tab to start a preview or full six-second study.
+
 ## Licence
 
 The [MIT licence](LICENSE) covers the code, viewer, skill, recipes, examples, documentation and [original films, frames and soundtracks](films/README.md#licence). Include the copyright and permission notice when distributing copies or substantial portions. Third-party material, including OpenAI’s original footage and Apple’s footage and audio, is excluded.
