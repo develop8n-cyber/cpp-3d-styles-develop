@@ -1,0 +1,157 @@
+name: Render a C++ 3D Style
+
+on:
+  workflow_dispatch:
+    inputs:
+      style_number:
+        description: "Any style number from 1 to 630"
+        required: true
+        type: number
+        default: 503
+      render_mode:
+        description: "Preview frames or render the complete six-second study"
+        required: true
+        type: choice
+        options:
+          - preview
+          - full-video
+        default: preview
+      preview_frames:
+        description: "Comma-separated frame numbers (0-143), used in preview mode"
+        required: true
+        type: string
+        default: "0,72,143"
+      width:
+        description: "Output width (height is 16:9)"
+        required: true
+        type: choice
+        options:
+          - "512"
+          - "1024"
+        default: "1024"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: style-render-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  render:
+    name: Extract, compile and render selected style
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      STYLE_NUMBER: ${{ inputs.style_number }}
+      RENDER_MODE: ${{ inputs.render_mode }}
+      PREVIEW_FRAMES: ${{ inputs.preview_frames }}
+      WIDTH: ${{ inputs.width }}
+
+    steps:
+      - name: Check out style library
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install C++ and video tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes clang ffmpeg
+          clang++ --version
+          ffmpeg -hide_banner -encoders 2>/dev/null | grep -q libx264
+          ffprobe -version
+
+      - name: Validate selection and extract the C++ project
+        id: style
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if ! [[ "$STYLE_NUMBER" =~ ^[0-9]{1,3}$ ]] || (( STYLE_NUMBER < 1 || STYLE_NUMBER > 630 )); then
+            echo "::error::Style number must be between 1 and 630."
+            exit 1
+          fi
+
+          if [[ "$WIDTH" != "512" && "$WIDTH" != "1024" ]]; then
+            echo "::error::Width must be 512 or 1024."
+            exit 1
+          fi
+
+          if [[ "$RENDER_MODE" == "preview" ]]; then
+            if ! [[ "$PREVIEW_FRAMES" =~ ^[0-9]+(,[0-9]+)*$ ]]; then
+              echo "::error::Preview frames must be comma-separated integers, for example 0,72,143."
+              exit 1
+            fi
+            python3 - "$PREVIEW_FRAMES" <<'PY'
+          import sys
+          frames = [int(x) for x in sys.argv[1].split(",")]
+          if not frames or any(x < 0 or x > 143 for x in frames):
+              raise SystemExit("Every preview frame must be between 0 and 143.")
+          if len(set(frames)) != len(frames):
+              raise SystemExit("Do not repeat preview frame numbers.")
+          PY
+          fi
+
+          python3 styles.py show "$STYLE_NUMBER" --json > "$RUNNER_TEMP/style.json"
+          python3 styles.py extract "$STYLE_NUMBER" style-output
+
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, os
+          with open(os.path.join(os.environ["RUNNER_TEMP"], "style.json"), encoding="utf-8") as f:
+              style = json.load(f)
+          print(f"style_name={style.get('style', 'Unknown style')}")
+          print(f"style_code={style.get('id', 'unknown')}")
+          PY
+
+      - name: Render preview frames
+        if: ${{ inputs.render_mode == 'preview' }}
+        working-directory: style-output
+        run: |
+          set -euo pipefail
+          bash run.sh --width "$WIDTH" --preview "$PREVIEW_FRAMES"
+          find src -type f -path '*/scratch/*.png' -print
+
+      - name: Render complete six-second video
+        if: ${{ inputs.render_mode == 'full-video' }}
+        working-directory: style-output
+        run: |
+          set -euo pipefail
+          bash run.sh --width "$WIDTH"
+          find . -type f -name '*.mp4' -print -quit | grep -q . || {
+            echo "::error::Renderer completed without producing an MP4."
+            exit 1
+          }
+          find . -type f -name '*.mp4' -print
+
+      - name: Write run summary
+        if: always()
+        run: |
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json, os
+          from pathlib import Path
+          p = Path("style-output/recipe.json")
+          if p.exists():
+              style = json.loads(p.read_text(encoding="utf-8"))
+              print(f"## {style.get('style', 'C++ 3D Style')}")
+              print(f"- Style number: **{style.get('number', os.environ.get('STYLE_NUMBER'))}**")
+              print(f"- Render mode: **{os.environ.get('RENDER_MODE')}**")
+              print(f"- Output width: **{os.environ.get('WIDTH')} px**")
+              print("- Frame rate: **24 fps**")
+              print("- Full-video output is silent; the source study has no audio track.")
+          else:
+              print("## Style render")
+              print("The style could not be extracted; inspect the job log.")
+          PY
+
+      - name: Upload rendered media and editable C++ source
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cpp-3d-style-${{ inputs.style_number }}-${{ github.run_number }}
+          path: style-output/
+          if-no-files-found: warn
+          retention-days: 14
