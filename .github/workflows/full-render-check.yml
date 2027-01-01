@@ -1,3 +1,4 @@
+# Trigger the full render smoke test on changes to this workflow.
 name: Full video render verification (style 503)
 
 on:
