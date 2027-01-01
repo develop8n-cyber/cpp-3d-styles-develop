@@ -1,0 +1,115 @@
+name: Full video render verification (style 503)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/full-render-check.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: full-render-style-503
+  cancel-in-progress: false
+
+jobs:
+  render:
+    name: Compile, render and verify complete MP4
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install C++20 compiler and FFmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes clang ffmpeg
+          clang++ --version
+          ffmpeg -hide_banner -encoders 2>/dev/null | grep -q libx264
+          ffprobe -version
+
+      - name: Extract selected catalogue study
+        run: |
+          set -euo pipefail
+          python3 styles.py show 503 --json > "$RUNNER_TEMP/style.json"
+          python3 styles.py extract 503 style-output
+          python3 - <<'PY'
+          import json, os
+          with open(os.path.join(os.environ["RUNNER_TEMP"], "style.json"), encoding="utf-8") as f:
+              style = json.load(f)
+          print(f"Selected style: #{style['number']} — {style['style']}")
+          print(f"Source code: {style['id']}")
+          PY
+
+      - name: Compile and render all 144 frames
+        working-directory: style-output
+        run: |
+          set -euo pipefail
+          bash run.sh --width 1024
+          test -s clips/126c.mp4
+          ls -lh clips/126c.mp4
+
+      - name: Verify MP4 metadata and decode every frame
+        working-directory: style-output
+        run: |
+          set -euo pipefail
+          ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height,pix_fmt,r_frame_rate,nb_frames,duration,color_space,color_transfer,color_primaries -of json clips/126c.mp4 > "$RUNNER_TEMP/video.json"
+          python3 - <<'PY'
+          import json
+          with open(__import__("os").environ["RUNNER_TEMP"] + "/video.json", encoding="utf-8") as f:
+              data = json.load(f)
+          streams = data.get("streams", [])
+          assert len(streams) == 1, f"Expected one video stream, got {len(streams)}"
+          s = streams[0]
+          expected = {
+              "codec_name": "h264",
+              "width": 1024,
+              "height": 576,
+              "pix_fmt": "yuv420p",
+              "r_frame_rate": "24/1",
+              "nb_frames": "144",
+          }
+          for key, value in expected.items():
+              actual = s.get(key)
+              assert actual == value, f"{key}: expected {value!r}, got {actual!r}"
+          assert abs(float(s.get("duration", 0)) - 6.0) < 0.05, s.get("duration")
+          print("MP4 metadata checks passed:")
+          for key, value in expected.items():
+              print(f"- {key}: {value}")
+          print(f"- duration: {s['duration']} seconds")
+          PY
+          ffmpeg -hide_banner -v error -i clips/126c.mp4 -f null -
+          echo "Full MP4 decode passed; every frame decoded without FFmpeg errors."
+
+      - name: Add render details to summary
+        if: always()
+        run: |
+          {
+            echo "## Full render verification — style 503"
+            echo "- Style: Wet streets at night"
+            echo "- Expected: H.264, 1024×576, 24 fps, 144 frames, 6 seconds"
+            echo "- Audio: silent source study; no audio track is expected"
+            echo "- See job steps for compile, metadata and full-decode results."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload complete MP4 and editable C++ project
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cpp-3d-style-503-full-video
+          path: |
+            style-output/clips/126c.mp4
+            style-output/recipe.json
+            style-output/README.md
+            style-output/src/
+            style-output/tools/
+            style-output/run.sh
+          if-no-files-found: warn
+          retention-days: 14
