@@ -206,7 +206,7 @@ jobs:
         run: |
           set -euo pipefail
           bash run.sh --width "$WIDTH" --height "$HEIGHT" --frames 144
-          VIDEO_PATH="$(find clips -type f -name '*.mp4' -print -quit)"
+          VIDEO_PATH="$(find . -type f -name '*.mp4' -not -path './final/*' -print -quit)"
           if [[ -z "$VIDEO_PATH" || ! -s "$VIDEO_PATH" ]]; then
             echo "::error::The selected catalogue renderer did not produce an MP4."
             exit 1
