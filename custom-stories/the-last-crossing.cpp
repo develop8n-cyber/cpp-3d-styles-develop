@@ -269,7 +269,7 @@ int main(int argc, char** argv) {
 
     for (int i = 0; i < count; ++i) {
         const int frame = first + i;
-        const float seconds = float(frame) / FPS;
+        const float seconds = float(frame) / last_crossing::FPS;
         const float stageTime = seconds >= last_crossing::FIRST_ACT_END
             ? 143.0f
             : 143.0f * std::clamp(seconds / last_crossing::FIRST_ACT_END,
