@@ -61,6 +61,7 @@ void cabin(Stage& s) {
         rail(s,{930,0,z},{930,3000,z},8,20,gray(112),IRON);
     }
     panel(s,{0,1540,3030},X*600,Y*1120,gray(31),MIRROR,8,16);
+    panel(s,{923,1540,1450},Z*560,Y*1060,gray(28),MIRROR,10,16);
     rail(s,{-610,420,3002},{610,420,3002},17,25,gray(133),METAL);
     rail(s,{-610,2700,3002},{610,2700,3002},17,25,gray(133),METAL);
     // A narrow mirror divider gives the final reflection a hard vertical axis.
@@ -242,7 +243,7 @@ void scene(Stage& s,float t,int frame) {
     // A second, almost lost silhouette remains in the mirror after the doors close.
     if(t>27.4f) {
         float fade=ease(27.4f,29.2f,t);
-        Frame mirror=vertical({0,0,3020},Y,Z);
+        Frame mirror=vertical({920,0,1450},Y,X);
         V p=mirror(0,0,0);
         s.egg(p+Y*1760,{100,140,7},gray(8)*fade,LAMP,22,16,mirror);
         s.egg(p+Y*1220,{130,330,7},gray(8)*fade,LAMP,22,16,mirror);
@@ -252,18 +253,18 @@ void scene(Stage& s,float t,int frame) {
         }
     }
     float tilt=.012f+.07f*ease(18,23,t)-.06f*ease(27,29,t);
-    float cameraZ=heroZ+2550;
+    float cameraZ=min(2700.f,heroZ+2550.f);
     float cameraX=42*sn(t*.41f)+((t>7.5f&&t<10.f)?12*sn(t*17):0);
     V eye,focus;
     if(t<10.2f) {
-        eye={cameraX,1640,3650};
+        eye={cameraX,1640,2700};
         focus={0,1510,-1250};
     } else if(t<27.7f) {
         eye={cameraX,1650,cameraZ};
         focus={-90*heroTurn,1510,heroZ-2050};
     } else {
         // Retreat into the lift for the last image; keep the wrong shadow in the mirror.
-        eye={-40,1650,3900};
+        eye={260,1650,2700};
         focus={0,1540,-350};
         tilt=-.025f;
     }
