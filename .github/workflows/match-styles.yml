@@ -21,27 +21,44 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Match top five catalogue styles
+      - name: Match targeted horror visual directions
         shell: bash
         run: |
           set -euo pipefail
-          query="psychological horror claustrophobic empty elevator liminal corridor fluorescent light eerie architecture perspective silhouette slow reveal shadow muted colour uncanny supernatural suspense cinematic vertical"
-          python3 skills/code-to-video-cpp/scripts/styles.py find "$query" --limit 5 --json | tee "$RUNNER_TEMP/style-matches.json"
-          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          python3 - <<'PY' | tee "$RUNNER_TEMP/style-matches.txt"
           import json, subprocess, sys
-          from pathlib import Path
-          path = Path(__import__("os").environ["RUNNER_TEMP"]) / "style-matches.json"
-          matches = json.loads(path.read_text())
-          if not matches:
-              raise SystemExit("No catalogue style matches returned.")
-          print("# Five candidate styles for The 13th Floor")
+          queries = [
+              "psychological horror claustrophobic empty elevator liminal corridor fluorescent light eerie architecture perspective silhouette slow reveal shadow muted colour uncanny supernatural suspense cinematic vertical",
+              "liminal space empty corridor impossible architecture elevator shaft vanishing point forced perspective cold fluorescent light night horror",
+              "film noir hard light long shadows staircase corridor passing figure push in night suspense vertical cinema",
+              "expressionist horror twisted perspective doors elongated shadows isolated figure lantern night cinematic",
+          ]
+          results = {}
+          for q in queries:
+              raw = subprocess.check_output([
+                  sys.executable, "skills/code-to-video-cpp/scripts/styles.py",
+                  "find", q, "--limit", "5", "--json"
+              ], text=True)
+              matches = json.loads(raw)
+              print(f"\nQUERY: {q}")
+              for m in matches:
+                  results.setdefault(m["n"], m)
+                  print(f"#{m['n']} | {m['id']} | {m['name']} | {m.get('family')} | {m.get('mood')} | {m.get('signature')}")
+          print("\nUNIQUE STYLE IDS:", ",".join(str(n) for n in sorted(results)))
+          with open(__import__("os").environ["RUNNER_TEMP"] + "/style-matches.json", "w") as f:
+              json.dump(list(results.values()), f)
+          PY
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json, subprocess, sys, os
+          matches = json.load(open(os.environ["RUNNER_TEMP"] + "/style-matches.json"))
+          print("# Targeted catalogue matches for The 13th Floor")
           for m in matches:
               print(f"\n## #{m['n']} · {m['name']}")
               print(f"**{m.get('family','')} · {m.get('mood','')}**")
               print(m.get("signature",""))
-              detail = subprocess.check_output(
-                  [sys.executable, "skills/code-to-video-cpp/scripts/styles.py", "show", str(m["n"]), "--full"],
-                  text=True
-              )
+              detail = subprocess.check_output([
+                  sys.executable, "skills/code-to-video-cpp/scripts/styles.py",
+                  "show", str(m["n"]), "--full"
+              ], text=True)
               print("\n" + detail)
           PY
