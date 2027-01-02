@@ -278,6 +278,7 @@ jobs:
           HEIGHT: ${{ steps.geometry.outputs.height }}
           PREVIEW_FIRST_FRAME: ${{ steps.geometry.outputs.preview_first_frame }}
           PREVIEW_FRAMES: ${{ steps.geometry.outputs.preview_frames }}
+          FRAMES: ${{ steps.geometry.outputs.frames }}
           STYLE_CODE: ${{ steps.style.outputs.style_code }}
         run: |
           set -euo pipefail
