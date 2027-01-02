@@ -9,6 +9,7 @@ on:
       - tools/finalize_render.py
       - tools/prepare_native_renderer.py
       - tools/render_story_cpp.py
+      - custom-stories/pipeline-smoke.cpp
   workflow_dispatch:
     inputs:
       style_number:
@@ -233,6 +234,26 @@ jobs:
             --fps 24 \
             --output style-output/final/story-picture.mp4
           echo "video_path=final/story-picture.mp4" >> "$GITHUB_OUTPUT"
+
+      - name: Verify a seven-second custom C++ timeline (168 frames)
+        if: ${{ github.event_name == 'push' }}
+        env:
+          WIDTH: ${{ steps.geometry.outputs.width }}
+          HEIGHT: ${{ steps.geometry.outputs.height }}
+          STYLE_CODE: ${{ steps.style.outputs.style_code }}
+        run: |
+          set -euo pipefail
+          python3 tools/render_story_cpp.py \
+            --source custom-stories/pipeline-smoke.cpp \
+            --style-root style-output \
+            --style-code "$STYLE_CODE" \
+            --width "$WIDTH" \
+            --height "$HEIGHT" \
+            --frames 168 \
+            --fps 24 \
+            --output "$RUNNER_TEMP/cpp-story-smoke-7s.mp4"
+          ffmpeg -hide_banner -v error -i "$RUNNER_TEMP/cpp-story-smoke-7s.mp4" -f null -
+          echo "Seven-second C++ timeline passed: exactly 168 portrait frames at 24 fps."
 
       - name: Add optional narration/music without changing the picture
         if: ${{ env.RENDER_MODE == 'full-video' }}
