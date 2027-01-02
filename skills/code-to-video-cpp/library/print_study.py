@@ -8,7 +8,8 @@ root=P(__file__).resolve().parents[1]
 p=argparse.ArgumentParser(description=__doc__)
 p.add_argument('id', help='Study code, e.g. 67a')
 p.add_argument('--preview',help='Comma-separated frame numbers for PNG proofs')
-p.add_argument('--width',type=int,default=1024,help='Width divisible by 32. Height follows 16:9.')
+p.add_argument('--width',type=int,default=1024,help='Native output width.')
+p.add_argument('--height',type=int,default=None,help='Native output height; defaults to 16:9.')
 p.add_argument('--control',action='store_true',help='Set STUDY_CONTROL=1')
 p.add_argument('--crf',type=int,help='x264 quality, 0 to 51. Lower gives larger files.')
 p.add_argument('--start',type=int,default=0,help='First frame for a movie, numbered from zero')
@@ -33,8 +34,8 @@ if (a.start or a.frames!=144 or a.title or (a.solo and not a.preview)) and not a
     p.error('Choose a new MP4 with --output for an adapted shot.')
 if a.frames<1 or a.start<0 or a.start+a.frames>2147483647:p.error('Use a nonnegative start and positive frame count in range.')
 if not a.solo and a.start+a.frames>144:p.error('The studies span frames 0…143. Use --solo for an extended timeline.')
-W,H=a.width,a.width*9//16
-if W<64 or W%32:p.error('Choose a width divisible by 32 and at least 64 pixels.')
+W,H=a.width,(a.height if a.height is not None else a.width*9//16)
+if W<64 or H<64 or W%2 or H%2:p.error('Choose even width and height, each at least 64 pixels.')
 if a.crf is None:a.crf=((16 if a.control else 15) if int(u)<=20 else (19 if a.control else 17))
 if not 0<=a.crf<=51:p.error('Choose a CRF between 0 and 51.')
 solo=root/a.solo if a.solo else None
