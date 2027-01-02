@@ -139,8 +139,8 @@ void scene(Stage& s, float seconds) {
         // original catalogue study used a landscape camera; the portrait
         // story camera travels much farther, so the stock plane left black
         // voids at the top and bottom of the vertical frame.
-        return V(32000.0f * u - 16000.0f,
-                 24000.0f * v - 12000.0f, -4765.0f);
+        return V(160000.0f * u - 80000.0f,
+                 160000.0f * v - 80000.0f, -4765.0f);
     });
 
     valley.peaks();
