@@ -1,0 +1,47 @@
+name: Match catalogue styles for a production brief
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/match-styles.yml
+
+permissions:
+  contents: read
+
+jobs:
+  match:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out style library
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Match top five catalogue styles
+        shell: bash
+        run: |
+          set -euo pipefail
+          query="psychological horror claustrophobic empty elevator liminal corridor fluorescent light eerie architecture perspective silhouette slow reveal shadow muted colour uncanny supernatural suspense cinematic vertical"
+          python3 skills/code-to-video-cpp/scripts/styles.py find "$query" --limit 5 --json | tee "$RUNNER_TEMP/style-matches.json"
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json, subprocess, sys
+          from pathlib import Path
+          path = Path(__import__("os").environ["RUNNER_TEMP"]) / "style-matches.json"
+          matches = json.loads(path.read_text())
+          if not matches:
+              raise SystemExit("No catalogue style matches returned.")
+          print("# Five candidate styles for The 13th Floor")
+          for m in matches:
+              print(f"\n## #{m['n']} · {m['name']}")
+              print(f"**{m.get('family','')} · {m.get('mood','')}**")
+              print(m.get("signature",""))
+              detail = subprocess.check_output(
+                  [sys.executable, "skills/code-to-video-cpp/scripts/styles.py", "show", str(m["n"]), "--full"],
+                  text=True
+              )
+              print("\n" + detail)
+          PY
