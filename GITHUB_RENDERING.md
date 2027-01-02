@@ -33,7 +33,7 @@ Catalogue samples are fixed at 144 frames, six seconds at 24 fps. They are visua
 8. Review the downloaded `final/story-preview.mp4` at the intended native resolution.
 9. After the excerpt looks right, run **full-video** with the same story source and full duration. Add narration/music there if needed.
 
-For example, a 45-second story at 24 fps is a 1,080-frame timeline. To inspect the part from second 18 to second 23, set a five-second story preview starting at 18 seconds. The tool compiles the C++ renderer and asks it for the exact absolute frame range 432–551, producing a five-second MP4 of 120 frames. It does not restart the scene at frame zero or alter the timeline clock. The full render still covers the full 1,080 frames.
+For example, a 45-second story at 24 fps is a 1,080-frame timeline. To inspect the part from second 18 to second 23, set a five-second story preview starting at 18 seconds. The tool compiles the C++ renderer and asks it for the exact absolute frame range 432–551, while also passing the full 1,080-frame timeline length. It produces a five-second MP4 of 120 frames without restarting or rescaling the scene timeline. The full render still covers the full 1,080 frames.
 
 ## Audio
 
