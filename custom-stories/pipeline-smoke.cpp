@@ -1,4 +1,4 @@
-// CI fixture only: verifies the custom-story renderer's native canvas and >6s frame clock.
+// CI fixture only: verifies the custom-story renderer's native canvas, >6s frame clock and excerpt timeline contract.
 // Do not use this abstract gradient as a production scene.
 #include <algorithm>
 #include <cmath>
@@ -8,12 +8,13 @@
 #include <vector>
 
 int main(int argc, char **argv) {
-    if (argc != 5) return 2;
+    if (argc != 6) return 2;
     const int width = std::atoi(argv[1]);
     const int height = std::atoi(argv[2]);
     const int first = std::atoi(argv[3]);
     const int count = std::atoi(argv[4]);
-    if (width < 64 || height < 64 || first < 0 || count < 1) return 3;
+    const int total = std::atoi(argv[5]);
+    if (width < 64 || height < 64 || first < 0 || count < 1 || total < 1 || first + count > total) return 3;
 
     std::vector<unsigned char> frame(static_cast<std::size_t>(width) * height * 3);
     for (int f = 0; f < count; ++f) {
