@@ -1,0 +1,166 @@
+name: Render The Rope That Stopped the Bridge — template 216
+
+on:
+  push:
+    branches: [story-rope-bridge-216]
+    paths:
+      - ".github/workflows/render-template-216.yml"
+      - "custom-stories/the-rope-that-stopped-the-bridge.cpp"
+      - "custom-stories/the-rope-that-stopped-the-bridge.ass"
+      - "custom-stories/the-rope-that-stopped-the-bridge-script.md"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rope-bridge-template-216
+  cancel-in-progress: true
+
+jobs:
+  render:
+    name: Build and verify the complete silent 45-second film
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      STYLE_NUMBER: 216
+      STYLE_CODE: 40d
+      WIDTH: 1080
+      HEIGHT: 1920
+      FPS: 24
+      DURATION: 45
+      FRAMES: 1080
+
+    steps:
+      - name: Check out the selected style and original story
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install native C++ renderer, FFmpeg and subtitle fonts
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install --yes clang ffmpeg fonts-dejavu-core
+          clang++ --version
+          ffmpeg -hide_banner -encoders 2>/dev/null | grep -q libx264
+          ffmpeg -hide_banner -filters 2>/dev/null | grep -q subtitles
+          ffprobe -version
+
+      - name: Verify exact template 216 recipe and source
+        run: |
+          set -euo pipefail
+          python3 styles.py show "$STYLE_NUMBER" --json > "$RUNNER_TEMP/style.json"
+          python3 - <<'PY'
+          import json, os
+          p = json.load(open(os.path.join(os.environ["RUNNER_TEMP"], "style.json"), encoding="utf-8"))
+          assert p.get("number") == 216, p
+          assert p.get("id") == "40d", p
+          assert p.get("style") == "Split bamboo thunder", p
+          assert p.get("recipe", {}).get("signature"), p
+          print("TEMPLATE_216_CONFIRMED:", p["style"], p["id"])
+          print("STYLE_SIGNATURE:", p["recipe"]["signature"])
+          PY
+          python3 styles.py extract "$STYLE_NUMBER" style-output
+          python3 tools/prepare_native_renderer.py style-output
+          test -s custom-stories/the-rope-that-stopped-the-bridge.cpp
+          test -s custom-stories/the-rope-that-stopped-the-bridge.ass
+          test -s custom-stories/the-rope-that-stopped-the-bridge-script.md
+
+      - name: Compile and render the entire native portrait story
+        run: |
+          set -euo pipefail
+          python3 tools/render_story_cpp.py \
+            --source custom-stories/the-rope-that-stopped-the-bridge.cpp \
+            --style-root style-output \
+            --style-code "$STYLE_CODE" \
+            --width "$WIDTH" \
+            --height "$HEIGHT" \
+            --first-frame 0 \
+            --frames "$FRAMES" \
+            --total-frames "$FRAMES" \
+            --fps "$FPS" \
+            --output style-output/final/story-picture.mp4
+
+      - name: Burn in safe-margin Hinglish captions and keep the film silent
+        run: |
+          set -euo pipefail
+          ffmpeg -hide_banner -nostdin -y \
+            -i style-output/final/story-picture.mp4 \
+            -vf "subtitles=custom-stories/the-rope-that-stopped-the-bridge.ass:fontsdir=/usr/share/fonts/truetype/dejavu" \
+            -an \
+            -c:v libx264 -preset fast -crf 17 -pix_fmt yuv420p \
+            -r "$FPS" -movflags +faststart \
+            -metadata title="The Rope That Stopped the Bridge — Split bamboo thunder (#216)" \
+            -metadata comment="Original silent C++ story. Native 9:16 portrait, template 216, Hinglish captions burned in." \
+            style-output/final/the-rope-that-stopped-the-bridge.mp4
+
+      - name: Decode every frame and verify exact export properties
+        run: |
+          set -euo pipefail
+          ffmpeg -hide_banner -v error -i style-output/final/the-rope-that-stopped-the-bridge.mp4 -f null -
+          python3 - <<'PY'
+          import json, os, subprocess
+          path = "style-output/final/the-rope-that-stopped-the-bridge.mp4"
+          meta = json.loads(subprocess.check_output(
+              ["ffprobe", "-v", "error", "-show_streams", "-show_format", "-of", "json", path],
+              text=True))
+          streams = meta["streams"]
+          videos = [s for s in streams if s.get("codec_type") == "video"]
+          audios = [s for s in streams if s.get("codec_type") == "audio"]
+          assert len(videos) == 1, f"Expected one video stream, found {len(videos)}"
+          assert len(audios) == 0, f"Audio stream unexpectedly present: {audios}"
+          v = videos[0]
+          checks = {
+              "codec": (v.get("codec_name"), "h264"),
+              "width": (v.get("width"), 1080),
+              "height": (v.get("height"), 1920),
+              "fps": (v.get("r_frame_rate"), "24/1"),
+              "frames": (int(v.get("nb_frames", "0")), 1080),
+              "pixel_format": (v.get("pix_fmt"), "yuv420p"),
+          }
+          for key, (got, expected) in checks.items():
+              if got != expected:
+                  raise SystemExit(f"{key} mismatch: got {got!r}, expected {expected!r}")
+          duration = float(meta["format"]["duration"])
+          if abs(duration - 45.0) > 0.06:
+              raise SystemExit(f"duration mismatch: {duration}")
+          print(json.dumps({
+              "status": "THE_ROPE_BRIDGE_OK",
+              "template": 216,
+              "style": "Split bamboo thunder",
+              "duration_seconds": duration,
+              "width": v["width"],
+              "height": v["height"],
+              "fps": v["r_frame_rate"],
+              "frames": v["nb_frames"],
+              "video_codec": v["codec_name"],
+              "audio": "none (as requested)",
+              "size_bytes": os.path.getsize(path),
+          }, indent=2))
+          PY
+
+      - name: Build a contact sheet from the actual final MP4
+        run: |
+          set -euo pipefail
+          ffmpeg -hide_banner -nostdin -y \
+            -i style-output/final/the-rope-that-stopped-the-bridge.mp4 \
+            -vf "select='not(mod(n,135))',scale=270:480,tile=3x3" \
+            -frames:v 1 style-output/final/contact-sheet.png
+          test -s style-output/final/contact-sheet.png
+
+      - name: Upload final silent film, editable source, script and review sheet
+        uses: actions/upload-artifact@v4
+        with:
+          name: the-rope-that-stopped-the-bridge-template-216
+          path: |
+            style-output/final/the-rope-that-stopped-the-bridge.mp4
+            style-output/final/story-picture.mp4
+            style-output/final/contact-sheet.png
+            custom-stories/the-rope-that-stopped-the-bridge.cpp
+            custom-stories/the-rope-that-stopped-the-bridge.ass
+            custom-stories/the-rope-that-stopped-the-bridge-script.md
+          if-no-files-found: error
+          retention-days: 14
