@@ -12,7 +12,7 @@ For [Parkour](films/parkour/README.md), start in that directory. Run `python3 to
 
 For a new film, start with the [Code to Video (C++) skill](skills/code-to-video-cpp/SKILL.md). For a style lookup, run the commands below from the repository root. Python 3.9 or later is enough.
 
-1. **Choose a look.** Use a pasted recipe directly. For a style number, name or viewer link, run `python3 styles.py show 503` with that key. Otherwise use `python3 styles.py find "rain soaked neon reflections"` with a few visual clues. Return up to three options and explain your choice. If the user wants to choose, wait for their pick.
+1. **Choose a look before production.** For every new video, research current visual trends on Instagram Reels, TikTok and YouTube Shorts that fit the script. Match those trends against the 630 catalogue styles. Present the five strongest options with rationale and references, then ask the user to choose. Never select a style or render before the user chooses. Use a pasted recipe directly only when the user has already chosen it. For a style number, name or viewer link, run `python3 styles.py show 503` with that key. For a visual brief, search with `python3 styles.py find "rain soaked neon reflections"` using visual clues.
 2. **Open only the chosen example.** Substitute its number for 503. Run `python3 styles.py code 503` to locate the relevant functions and `python3 styles.py extract 503 ./study-503` to get an editable copy. Follow its README. Preserve the original.
 3. **Make the film.** Adapt the technique to the user's story. Test the hardest moment in motion, then render and review the finished film using the skill. Deliver the MP4 and editable source. Flag any review you could not complete.
 
