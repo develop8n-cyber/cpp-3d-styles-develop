@@ -1,0 +1,150 @@
+name: Render The 13th Floor — style 439
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/render-13th-floor.yml
+      - custom-stories/13th-floor.cpp
+      - custom-stories/13th-floor.ass
+      - tools/generate_13th_floor_audio.py
+      - tools/render_story_cpp.py
+      - tools/finalize_render.py
+      - tools/prepare_native_renderer.py
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: the-13th-floor-production
+  cancel-in-progress: true
+
+jobs:
+  render:
+    name: Render, sound design and verify 30-second film
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      STYLE_NUMBER: 439
+      STYLE_CODE: 63d
+      WIDTH: 1080
+      HEIGHT: 1920
+      FPS: 24
+      DURATION: 30
+      FRAMES: 720
+
+    steps:
+      - name: Check out project
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install rendering and subtitle tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes clang ffmpeg fonts-dejavu-core
+          clang++ --version
+          ffmpeg -hide_banner -filters 2>/dev/null | grep -q subtitles
+          ffmpeg -hide_banner -encoders 2>/dev/null | grep -q libx264
+          ffprobe -version
+
+      - name: Verify the selected recipe and extract style 439
+        run: |
+          set -euo pipefail
+          python3 styles.py show "$STYLE_NUMBER" --json > "$RUNNER_TEMP/style.json"
+          python3 - <<'PY'
+          import json, os
+          p=json.load(open(os.environ["RUNNER_TEMP"]+"/style.json"))
+          assert p["number"]==439 and p["id"]=="63d", p
+          assert p["style"]=="German Expressionist cinema", p
+          print("STYLE_439_CONFIRMED",p["style"],p["recipe"]["signature"])
+          PY
+          python3 styles.py extract "$STYLE_NUMBER" style-output
+          python3 tools/prepare_native_renderer.py style-output
+
+      - name: Compile and render the complete 30-second native portrait scene
+        run: |
+          set -euo pipefail
+          python3 tools/render_story_cpp.py \
+            --source custom-stories/13th-floor.cpp \
+            --style-root style-output \
+            --style-code "$STYLE_CODE" \
+            --width "$WIDTH" \
+            --height "$HEIGHT" \
+            --first-frame 0 \
+            --frames "$FRAMES" \
+            --total-frames "$FRAMES" \
+            --fps "$FPS" \
+            --output style-output/final/story-picture.mp4
+
+      - name: Generate original stereo horror soundscape
+        run: |
+          set -euo pipefail
+          python3 tools/generate_13th_floor_audio.py style-output/final/13th-floor-sound.wav
+          ffprobe -v error -show_streams -show_format -of json style-output/final/13th-floor-sound.wav
+
+      - name: Mix sound with the picture
+        run: |
+          set -euo pipefail
+          python3 tools/finalize_render.py \
+            --video style-output/final/story-picture.mp4 \
+            --output style-output/final/with-sound.mp4 \
+            --width "$WIDTH" \
+            --height "$HEIGHT" \
+            --audio-path style-output/final/13th-floor-sound.wav \
+            --audio-gain 0.92
+
+      - name: Burn in Hinglish story captions and print final MP4
+        run: |
+          set -euo pipefail
+          ffmpeg -hide_banner -nostdin -y -i style-output/final/with-sound.mp4 \
+            -vf "subtitles=custom-stories/13th-floor.ass:fontsdir=/usr/share/fonts/truetype/dejavu" \
+            -c:v libx264 -preset fast -crf 18 -pix_fmt yuv420p \
+            -c:a copy -movflags +faststart \
+            -metadata title="The 13th Floor — German Expressionist Horror" \
+            -metadata comment="Original C++ scene, native 9:16, 24 fps; original procedural stereo sound design." \
+            style-output/final/13th-floor.mp4
+
+      - name: Verify duration, dimensions, codecs, frame count and full decode
+        run: |
+          set -euo pipefail
+          ffmpeg -hide_banner -v error -i style-output/final/13th-floor.mp4 -f null -
+          python3 - <<'PY'
+          import json, subprocess, os
+          p="style-output/final/13th-floor.mp4"
+          meta=json.loads(subprocess.check_output(["ffprobe","-v","error","-show_streams","-show_format","-of","json",p],text=True))
+          video=next(s for s in meta["streams"] if s["codec_type"]=="video")
+          audio=next(s for s in meta["streams"] if s["codec_type"]=="audio")
+          duration=float(meta["format"]["duration"])
+          checks={
+            "width":(video["width"],1080),
+            "height":(video["height"],1920),
+            "fps":(video["r_frame_rate"],"24/1"),
+            "frames":(int(video["nb_frames"]),720),
+            "audio_codec":(audio["codec_name"],"aac"),
+            "channels":(audio["channels"],2),
+          }
+          for name,(got,want) in checks.items():
+            if got!=want: raise SystemExit(f"{name} mismatch: {got!r} != {want!r}")
+          if abs(duration-30)>0.06: raise SystemExit(f"duration mismatch: {duration}")
+          print(json.dumps({"status":"THE_13TH_FLOOR_OK","duration":duration,"video_codec":video["codec_name"],"width":video["width"],"height":video["height"],"fps":video["r_frame_rate"],"frames":video["nb_frames"],"audio_codec":audio["codec_name"],"channels":audio["channels"],"size_bytes":os.path.getsize(p)},indent=2))
+          PY
+
+      - name: Upload complete film and editable source
+        uses: actions/upload-artifact@v4
+        with:
+          name: the-13th-floor-style-439
+          path: |
+            style-output/final/13th-floor.mp4
+            style-output/final/story-picture.mp4
+            style-output/final/with-sound.mp4
+            style-output/final/13th-floor-sound.wav
+            custom-stories/13th-floor.cpp
+            custom-stories/13th-floor.ass
+            tools/generate_13th_floor_audio.py
+          if-no-files-found: error
+          retention-days: 14
