@@ -4,7 +4,7 @@ on:
   push:
     branches: [story-rope-bridge-216]
     paths:
-      - ".github/workflows/render-template-216.yml"
+      - ".github/workflows/render-rope-bridge-216.yml"
       - "custom-stories/the-rope-that-stopped-the-bridge.cpp"
       - "custom-stories/the-rope-that-stopped-the-bridge.ass"
       - "custom-stories/the-rope-that-stopped-the-bridge-script.md"
