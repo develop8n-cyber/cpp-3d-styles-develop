@@ -1,10 +1,13 @@
-#include "valley.hpp"
-
+#include <tuple>
+#include <numeric>
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+
+#include "studio.hpp"
+#include "valley.hpp"
 
 namespace last_crossing {
 using namespace culm;
