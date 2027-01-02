@@ -7,12 +7,12 @@ Place original story renderer files in this directory. The GitHub Actions workfl
 The compiled program is called as:
 
 ```text
-story-render WIDTH HEIGHT FIRST_FRAME FRAME_COUNT
+story-render WIDTH HEIGHT FIRST_FRAME FRAME_COUNT TOTAL_FRAMES
 ```
 
 It must write exactly one packed RGB24 frame to standard output for every requested frame, in row-major order, with no headers or separators. It may write diagnostics to standard error. The renderer runs at 24 fps.
 
-For a 45-second story, the full render covers 1,080 frames. A story-preview request may pass any in-range excerpt, such as first frame 432 and count 120 for a five-second sample beginning at second 18. Use the absolute frame index to drive the entire authored timeline. For example, use `t = float(first_frame + local_frame) / 24.0f` for seconds, or normalise it against the requested total frame count where appropriate. The excerpt renderer must not reset the story clock to zero; frame 432 must look exactly like frame 432 in the eventual full film. Do not reuse a six-second sample's `frame / 143` timing without redesigning the action: beyond the original interval it may freeze, loop incorrectly or lose beats.
+For a 45-second story, the full render covers 1,080 frames. A story-preview request may pass first frame 432 and count 120 for a five-second sample beginning at second 18, while still passing total_frames=1,080. Use the absolute frame index to drive the authored timeline. For example, use `absolute_frame = first_frame + local_frame` and `t = float(absolute_frame) / 24.0f`. For timeline progress, normalise against `TOTAL_FRAMES`, not `FRAME_COUNT`, because an excerpt's frame count is only its output length. Frame 432 must look exactly like frame 432 in the eventual full film. Do not reuse a six-second sample's `frame / 143` timing without redesigning the action: beyond the original interval it may freeze, loop incorrectly or lose beats.
 
 ## Native portrait is a camera and staging requirement
 
