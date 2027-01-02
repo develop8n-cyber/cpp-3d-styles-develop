@@ -57,7 +57,7 @@ Already have a look in mind? Pick a clip in the [viewer](https://cpp-3d-styles.p
 
 ## Render on GitHub Actions
 
-This fork renders the C++ scene directly at a native 9:16 portrait or 16:9 landscape canvas (no blur-padding or post-render crop). For original stories longer than the six-second catalogue studies, add an adapted C++ timeline under `custom-stories/` and set the requested duration; the workflow validates the full frame count. See [GitHub rendering instructions](GITHUB_RENDERING.md) and open the **Actions** tab.
+This fork renders the C++ scene directly at a native 9:16 portrait or 16:9 landscape canvas (no blur-padding or post-render crop). For original stories longer than the six-second catalogue studies, add an adapted C++ timeline under `custom-stories/`, run **story-preview** to inspect a chosen excerpt on the full story timeline, then run **full-video** when approved. The workflow validates the full frame count and native output. See [GitHub rendering instructions](GITHUB_RENDERING.md) and open the **Actions** tab.
 
 ## Licence
 
