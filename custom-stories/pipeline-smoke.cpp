@@ -1,6 +1,8 @@
 // CI fixture only: verifies the custom-story renderer's native canvas and >6s frame clock.
 // Do not use this abstract gradient as a production scene.
+#include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <cstdio>
 #include <cstdlib>
 #include <vector>
