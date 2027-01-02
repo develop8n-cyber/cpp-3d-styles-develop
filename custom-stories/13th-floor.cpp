@@ -10,7 +10,7 @@ using namespace cast;
 namespace floor13 {
 constexpr float FPS = 24.0f;
 const V INK = gray(7), COAL = gray(19), DARK = gray(31);
-const V PAPER = gray(208), WALL = gray(139), STEEL = gray(88);
+const V PAPER_TONE = gray(208), WALL_TONE = gray(139), STEEL_TONE = gray(88);
 const V LED = rgb(0xff5b42), COLD = rgb(0xb8c9d2);
 
 float ease(float a, float b, float t) { return S(a,b,t); }
