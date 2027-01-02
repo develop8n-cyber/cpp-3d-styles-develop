@@ -159,22 +159,23 @@ jobs:
                   "add its adapted C++ timeline under custom-stories/ and set story_cpp_path. "
                   "The workflow will not silently return a six-second clip."
               )
-          preview_start = float(os.environ["PREVIEW_START_SECONDS"])
-          preview_duration = float(os.environ["PREVIEW_DURATION_SECONDS"])
-          if not preview_start.is_integer() or preview_start < 0:
-              raise SystemExit("Preview start must be a whole number of seconds, zero or greater.")
-          if not preview_duration.is_integer() or not 1 <= preview_duration <= 30:
-              raise SystemExit("Story preview duration must be a whole number from 1 to 30 seconds.")
-          preview_end = preview_start + preview_duration
-          if mode == "preview" and (story or duration != 6 or audio or test_tone):
-              raise SystemExit("Preview mode is for silent six-second catalogue style checks.")
+          preview_start = 0.0
+          preview_duration = 5.0
           if mode == "story-preview":
+              preview_start = float(os.environ["PREVIEW_START_SECONDS"])
+              preview_duration = float(os.environ["PREVIEW_DURATION_SECONDS"])
+              if not preview_start.is_integer() or preview_start < 0:
+                  raise SystemExit("Preview start must be a whole number of seconds, zero or greater.")
+              if not preview_duration.is_integer() or not 1 <= preview_duration <= 30:
+                  raise SystemExit("Story preview duration must be a whole number from 1 to 30 seconds.")
+              if preview_start + preview_duration > duration:
+                  raise SystemExit("The selected story preview range extends beyond duration_seconds.")
               if not story:
                   raise SystemExit("Story-preview mode requires story_cpp_path.")
-              if preview_end > duration:
-                  raise SystemExit("The selected story preview range extends beyond duration_seconds.")
               if audio or test_tone:
                   raise SystemExit("Story-preview mode is silent. Add audio in full-video mode.")
+          if mode == "preview" and (story or duration != 6 or audio or test_tone):
+              raise SystemExit("Preview mode is for silent six-second catalogue style checks.")
           if audio and test_tone:
               raise SystemExit("Choose either a repository audio file or the test tone, not both.")
           if (audio or test_tone) and mode != "full-video":
@@ -359,13 +360,13 @@ jobs:
         if: ${{ env.RENDER_MODE == 'full-video' || env.RENDER_MODE == 'story-preview' }}
         run: |
           set -euo pipefail
-          test -s style-output/final/render.mp4
           if [[ "$RENDER_MODE" == "story-preview" ]]; then
             preview="style-output/final/story-preview.mp4"
             test -s "$preview"
             ffmpeg -hide_banner -v error -i "$preview" -f null -
             echo "Native-aspect story excerpt decoded without errors."
           else
+            test -s style-output/final/render.mp4
             ffmpeg -hide_banner -v error -i style-output/final/render.mp4 -f null -
             echo "Final native-aspect MP4 decoded without errors."
           fi
@@ -377,6 +378,8 @@ jobs:
           HEIGHT: ${{ steps.geometry.outputs.height }}
           FRAMES: ${{ steps.geometry.outputs.frames }}
           DURATION: ${{ steps.geometry.outputs.duration }}
+          PREVIEW_START: ${{ steps.geometry.outputs.preview_start }}
+          PREVIEW_DURATION: ${{ steps.geometry.outputs.preview_duration }}
           ASPECT: ${{ steps.geometry.outputs.aspect }}
         run: |
           python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
@@ -399,7 +402,8 @@ jobs:
               print(f"- Delivered MP4: **{video['width']} × {video['height']}**, **{video.get('r_frame_rate')}**, **{data['format'].get('duration')} s**")
               print(f"- Audio: **{audio.get('codec_name') if audio else 'none'}**")
               if delivered == preview:
-                  print("- Story excerpt MP4: **selected timeline range, silent preview**")
+                  print(f"- Story excerpt MP4: **{os.environ.get('PREVIEW_START', '0')}–{float(os.environ.get('PREVIEW_START', '0')) + float(os.environ.get('PREVIEW_DURATION', '5')):g} seconds on the source timeline**")
+                  print("- Story preview is silent; add the final audio in full-video mode.")
           else:
               print("- Catalogue still preview or failed render: inspect the job log and uploaded artifact.")
           PY
