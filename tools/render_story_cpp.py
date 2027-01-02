@@ -24,6 +24,7 @@ def main() -> int:
     parser.add_argument("--height", type=int, required=True)
     parser.add_argument("--first-frame", type=int, default=0, help="Absolute first frame in the story timeline")
     parser.add_argument("--frames", type=int, required=True, help="Number of consecutive frames to render")
+    parser.add_argument("--total-frames", type=int, required=True, help="Full story timeline length, including frames outside an excerpt")
     parser.add_argument("--fps", type=int, default=24)
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
@@ -39,8 +40,10 @@ def main() -> int:
         raise ValueError("Native render dimensions must be even and at least 64 pixels.")
     if args.first_frame < 0:
         raise ValueError("First frame cannot be negative.")
-    if args.frames < 1 or args.first_frame + args.frames > args.fps * 180:
-        raise ValueError("Requested story frame range must stay within the 180-second timeline limit.")
+    if args.total_frames < 1 or args.total_frames > args.fps * 180:
+        raise ValueError("Full story timeline must contain 1 to 180 seconds of frames.")
+    if args.frames < 1 or args.first_frame + args.frames > args.total_frames:
+        raise ValueError("Requested excerpt must stay within the full story timeline.")
     if args.fps != 24:
         raise ValueError("The production pipeline currently uses a locked 24 fps timeline.")
     # Native vertical or landscape frame only: no letterboxing, background fill or post-crop.
@@ -75,7 +78,7 @@ def main() -> int:
         subprocess.run(compile_cmd, cwd=repo, check=True)
 
         raw = subprocess.Popen(
-            [str(exe), str(args.width), str(args.height), str(args.first_frame), str(args.frames)],
+            [str(exe), str(args.width), str(args.height), str(args.first_frame), str(args.frames), str(args.total_frames)],
             cwd=source.parent, stdout=subprocess.PIPE, stderr=None
         )
         assert raw.stdout is not None
@@ -133,6 +136,8 @@ def main() -> int:
         "fps": args.fps,
         "first_frame": args.first_frame,
         "frames": args.frames,
+        "total_frames": args.total_frames,
+        "full_timeline_duration_seconds": round(args.total_frames / args.fps, 3),
         "timeline_start_seconds": round(args.first_frame / args.fps, 3),
         "duration_seconds": round(duration, 3),
         "size_bytes": args.output.stat().st_size,
