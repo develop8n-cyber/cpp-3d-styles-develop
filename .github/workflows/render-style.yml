@@ -1,20 +1,23 @@
 name: Render a C++ 3D Style
 
 on:
-  # A push to this workflow runs a full portrait + audio-mux smoke test.
+  # Any change to the renderer or its finishing helpers runs a native portrait smoke test.
   push:
     branches: [main]
     paths:
       - .github/workflows/render-style.yml
+      - tools/finalize_render.py
+      - tools/prepare_native_renderer.py
+      - tools/render_story_cpp.py
   workflow_dispatch:
     inputs:
       style_number:
-        description: "Any style number from 1 to 630"
+        description: "Any catalogue style number from 1 to 630"
         required: true
         type: number
         default: 503
       render_mode:
-        description: "Preview frames or render the complete six-second study"
+        description: "Render catalogue study or preview frames"
         required: true
         type: choice
         options:
@@ -26,24 +29,29 @@ on:
         required: true
         type: string
         default: "0,72,143"
-      width:
-        description: "C++ source render width"
+      resolution:
+        description: "Native render canvas; no post-render padding or crop"
         required: true
         type: choice
         options:
-          - "512"
-          - "1024"
-        default: "1024"
-      aspect_ratio:
-        description: "Final MP4 layout"
+          - "576x1024"
+          - "720x1280"
+          - "1080x1920"
+          - "1024x576"
+          - "1280x720"
+        default: "1080x1920"
+      duration_seconds:
+        description: "Requested story duration at 24 fps (catalogue studies are fixed at 6 seconds)"
         required: true
-        type: choice
-        options:
-          - portrait
-          - landscape
-        default: portrait
+        type: number
+        default: 6
+      story_cpp_path:
+        description: "Optional adapted C++ story source under custom-stories/; required for durations other than 6 seconds"
+        required: false
+        type: string
+        default: ""
       audio_path:
-        description: "Optional repository-relative audio file path, e.g. assets/audio/narration.wav"
+        description: "Optional repository audio file, e.g. assets/audio/narration.wav"
         required: false
         type: string
         default: ""
@@ -63,25 +71,26 @@ permissions:
 
 concurrency:
   group: style-render-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   render:
-    name: Extract, compile, render and prepare final MP4
+    name: Native-aspect render, custom timeline and audio
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
-      STYLE_NUMBER: ${{ inputs.style_number || '503' }}
+      STYLE_NUMBER: ${{ github.event_name == 'push' && '503' || inputs.style_number || '503' }}
       RENDER_MODE: ${{ github.event_name == 'push' && 'full-video' || inputs.render_mode || 'preview' }}
       PREVIEW_FRAMES: ${{ inputs.preview_frames || '0,72,143' }}
-      WIDTH: ${{ inputs.width || '1024' }}
-      ASPECT_RATIO: ${{ inputs.aspect_ratio || 'portrait' }}
+      RESOLUTION: ${{ github.event_name == 'push' && '576x1024' || inputs.resolution || '1080x1920' }}
+      DURATION_SECONDS: ${{ github.event_name == 'push' && '6' || inputs.duration_seconds || '6' }}
+      STORY_CPP_PATH: ${{ inputs.story_cpp_path || '' }}
       AUDIO_PATH: ${{ inputs.audio_path || '' }}
-      AUDIO_GAIN: ${{ github.event_name == 'push' && '1.0' || inputs.audio_gain }}
+      AUDIO_GAIN: ${{ inputs.audio_gain || '1.0' }}
       TEST_AUDIO_TONE: ${{ github.event_name == 'push' || inputs.test_audio_tone }}
 
     steps:
-      - name: Check out style library
+      - name: Check out style library and custom story
         uses: actions/checkout@v4
 
       - name: Set up Python
@@ -89,7 +98,7 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install C++ and video tools
+      - name: Install C++20 compiler and video tools
         run: |
           sudo apt-get update
           sudo apt-get install --yes clang ffmpeg
@@ -97,67 +106,77 @@ jobs:
           ffmpeg -hide_banner -encoders 2>/dev/null | grep -q libx264
           ffprobe -version
 
+      - name: Validate requested aspect ratio, duration and source
+        id: geometry
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import os, re
+          resolution = os.environ["RESOLUTION"]
+          m = re.fullmatch(r"(\d+)x(\d+)", resolution)
+          if not m:
+              raise SystemExit("Resolution must be WIDTHxHEIGHT.")
+          width, height = map(int, m.groups())
+          if width < 64 or height < 64 or width % 2 or height % 2:
+              raise SystemExit("Width and height must be even and at least 64.")
+          if width * 16 == height * 9:
+              aspect = "portrait"
+          elif width * 9 == height * 16:
+              aspect = "landscape"
+          else:
+              raise SystemExit("Only native 9:16 portrait or 16:9 landscape canvases are allowed.")
+          duration = float(os.environ["DURATION_SECONDS"])
+          if not duration.is_integer() or not 1 <= duration <= 180:
+              raise SystemExit("Duration must be a whole number from 1 to 180 seconds.")
+          mode = os.environ["RENDER_MODE"]
+          if mode not in {"preview", "full-video"}:
+              raise SystemExit("Render mode must be preview or full-video.")
+          story = os.environ["STORY_CPP_PATH"].strip()
+          audio = os.environ["AUDIO_PATH"].strip()
+          test_tone = os.environ["TEST_AUDIO_TONE"].lower() == "true"
+          if story and (not story.startswith("custom-stories/") or not story.lower().endswith((".cpp", ".cc", ".cxx"))):
+              raise SystemExit("Custom story source must be a C++ file under custom-stories/.")
+          if story and not os.path.isfile(story):
+              raise SystemExit(f"Custom story source does not exist in this commit: {story}")
+          if not story and duration != 6:
+              raise SystemExit(
+                  "A catalogue study is exactly 6 seconds. For a longer/shorter original story, "
+                  "add its adapted C++ timeline under custom-stories/ and set story_cpp_path. "
+                  "The workflow will not silently return a six-second clip."
+              )
+          if mode == "preview" and (story or duration != 6 or audio or test_tone):
+              raise SystemExit("Preview mode is for silent six-second catalogue style checks. Use full-video for story/audio renders.")
+          if audio and test_tone:
+              raise SystemExit("Choose either a repository audio file or the test tone, not both.")
+          if (audio or test_tone) and mode != "full-video":
+              raise SystemExit("Audio can only be added in full-video mode.")
+          if not re.fullmatch(r"(?:\d+(?:\.\d*)?|\.\d+)", os.environ["AUDIO_GAIN"]):
+              raise SystemExit("Audio gain must be numeric.")
+          gain = float(os.environ["AUDIO_GAIN"])
+          if not 0 <= gain <= 2:
+              raise SystemExit("Audio gain must be between 0.0 and 2.0.")
+          frames = int(duration * 24)
+          print(f"width={width}")
+          print(f"height={height}")
+          print(f"aspect={aspect}")
+          print(f"frames={frames}")
+          print(f"duration={duration:g}")
+          print(f"story_mode={'true' if story else 'false'}")
+          PY
+
       - name: Validate selection and extract the C++ project
         id: style
         shell: bash
         run: |
           set -euo pipefail
-
           if ! [[ "$STYLE_NUMBER" =~ ^[0-9]{1,3}$ ]] || (( STYLE_NUMBER < 1 || STYLE_NUMBER > 630 )); then
             echo "::error::Style number must be between 1 and 630."
             exit 1
           fi
-
-          if [[ "$WIDTH" != "512" && "$WIDTH" != "1024" ]]; then
-            echo "::error::Source width must be 512 or 1024."
-            exit 1
-          fi
-
-          if [[ "$ASPECT_RATIO" != "portrait" && "$ASPECT_RATIO" != "landscape" ]]; then
-            echo "::error::Aspect ratio must be portrait or landscape."
-            exit 1
-          fi
-
-          if [[ "$RENDER_MODE" != "preview" && "$RENDER_MODE" != "full-video" ]]; then
-            echo "::error::Render mode must be preview or full-video."
-            exit 1
-          fi
-
-          if ! python3 - "$AUDIO_GAIN" <<'PY'
-          import sys
-          try:
-              gain = float(sys.argv[1])
-          except ValueError:
-              raise SystemExit(1)
-          raise SystemExit(0 if 0.0 <= gain <= 2.0 else 1)
-          PY
-          then
-            echo "::error::Audio gain must be a number between 0.0 and 2.0."
-            exit 1
-          fi
-
-          if [[ "$RENDER_MODE" == "preview" ]]; then
-            if [[ -n "$AUDIO_PATH" || "$TEST_AUDIO_TONE" == "true" ]]; then
-              echo "::error::Audio is added to full-video renders; choose full-video mode."
-              exit 1
-            fi
-            if ! [[ "$PREVIEW_FRAMES" =~ ^[0-9]+(,[0-9]+)*$ ]]; then
-              echo "::error::Preview frames must be comma-separated integers, for example 0,72,143."
-              exit 1
-            fi
-            python3 - "$PREVIEW_FRAMES" <<'PY'
-          import sys
-          frames = [int(x) for x in sys.argv[1].split(",")]
-          if not frames or any(x < 0 or x > 143 for x in frames):
-              raise SystemExit("Every preview frame must be between 0 and 143.")
-          if len(set(frames)) != len(frames):
-              raise SystemExit("Do not repeat preview frame numbers.")
-          PY
-          fi
-
           python3 styles.py show "$STYLE_NUMBER" --json > "$RUNNER_TEMP/style.json"
           python3 styles.py extract "$STYLE_NUMBER" style-output
-
+          python3 tools/prepare_native_renderer.py style-output
           python3 - <<'PY' >> "$GITHUB_OUTPUT"
           import json, os
           with open(os.path.join(os.environ["RUNNER_TEMP"], "style.json"), encoding="utf-8") as f:
@@ -166,39 +185,68 @@ jobs:
           print(f"style_code={style.get('id', 'unknown')}")
           PY
 
-      - name: Render preview frames
+      - name: Render native-aspect preview frames
         if: ${{ env.RENDER_MODE == 'preview' }}
         working-directory: style-output
+        env:
+          WIDTH: ${{ steps.geometry.outputs.width }}
+          HEIGHT: ${{ steps.geometry.outputs.height }}
         run: |
           set -euo pipefail
-          bash run.sh --width "$WIDTH" --preview "$PREVIEW_FRAMES"
-          find src -type f -path '*/scratch/*.png' -print
+          bash run.sh --width "$WIDTH" --height "$HEIGHT" --preview "$PREVIEW_FRAMES"
+          find . -type f -path '*/scratch/*.png' -print
 
-      - name: Render complete catalogue study
-        if: ${{ env.RENDER_MODE == 'full-video' }}
-        id: render_video
+      - name: Render native-aspect six-second catalogue study
+        id: catalogue
+        if: ${{ env.RENDER_MODE == 'full-video' && env.STORY_CPP_PATH == '' }}
         working-directory: style-output
+        env:
+          WIDTH: ${{ steps.geometry.outputs.width }}
+          HEIGHT: ${{ steps.geometry.outputs.height }}
         run: |
           set -euo pipefail
-          bash run.sh --width "$WIDTH"
+          bash run.sh --width "$WIDTH" --height "$HEIGHT" --frames 144
           VIDEO_PATH="$(find clips -type f -name '*.mp4' -print -quit)"
           if [[ -z "$VIDEO_PATH" || ! -s "$VIDEO_PATH" ]]; then
-            echo "::error::Renderer completed without producing an MP4 under clips/."
+            echo "::error::The selected catalogue renderer did not produce an MP4."
             exit 1
           fi
           echo "video_path=$VIDEO_PATH" >> "$GITHUB_OUTPUT"
-          ls -lh "$VIDEO_PATH"
 
-      - name: Finalize vertical or landscape MP4 and add optional audio
+      - name: Render adapted story using its custom C++ timeline
+        id: story
+        if: ${{ env.RENDER_MODE == 'full-video' && env.STORY_CPP_PATH != '' }}
+        env:
+          WIDTH: ${{ steps.geometry.outputs.width }}
+          HEIGHT: ${{ steps.geometry.outputs.height }}
+          FRAMES: ${{ steps.geometry.outputs.frames }}
+          STYLE_CODE: ${{ steps.style.outputs.style_code }}
+        run: |
+          set -euo pipefail
+          python3 tools/render_story_cpp.py \
+            --source "$STORY_CPP_PATH" \
+            --style-root style-output \
+            --style-code "$STYLE_CODE" \
+            --width "$WIDTH" \
+            --height "$HEIGHT" \
+            --frames "$FRAMES" \
+            --fps 24 \
+            --output style-output/final/story-picture.mp4
+          echo "video_path=final/story-picture.mp4" >> "$GITHUB_OUTPUT"
+
+      - name: Add optional narration/music without changing the picture
         if: ${{ env.RENDER_MODE == 'full-video' }}
         env:
-          VIDEO_PATH: ${{ steps.render_video.outputs.video_path }}
+          WIDTH: ${{ steps.geometry.outputs.width }}
+          HEIGHT: ${{ steps.geometry.outputs.height }}
+          VIDEO_PATH: ${{ steps.catalogue.outputs.video_path || steps.story.outputs.video_path }}
         run: |
           set -euo pipefail
           args=(
             --video "style-output/$VIDEO_PATH"
             --output "style-output/final/render.mp4"
-            --aspect-ratio "$ASPECT_RATIO"
+            --width "$WIDTH"
+            --height "$HEIGHT"
             --audio-gain "$AUDIO_GAIN"
           )
           if [[ -n "$AUDIO_PATH" ]]; then
@@ -215,42 +263,39 @@ jobs:
           set -euo pipefail
           test -s style-output/final/render.mp4
           ffmpeg -hide_banner -v error -i style-output/final/render.mp4 -f null -
-          echo "Final MP4 decoded without errors."
+          echo "Final native-aspect MP4 decoded without errors."
 
       - name: Write run summary
         if: always()
+        env:
+          WIDTH: ${{ steps.geometry.outputs.width }}
+          HEIGHT: ${{ steps.geometry.outputs.height }}
+          FRAMES: ${{ steps.geometry.outputs.frames }}
+          DURATION: ${{ steps.geometry.outputs.duration }}
+          ASPECT: ${{ steps.geometry.outputs.aspect }}
         run: |
           python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
           import json, os, subprocess
           from pathlib import Path
-          p = Path("style-output/recipe.json")
-          if p.exists():
-              style = json.loads(p.read_text(encoding="utf-8"))
-              print(f"## {style.get('style', 'C++ 3D Style')}")
-              print(f"- Style number: **{style.get('number', os.environ.get('STYLE_NUMBER'))}**")
-              print(f"- Render mode: **{os.environ.get('RENDER_MODE')}**")
-              print(f"- Source render width: **{os.environ.get('WIDTH')} px**")
-              if os.environ.get("RENDER_MODE") == "full-video":
-                  final = Path("style-output/final/render.mp4")
-                  if final.exists():
-                      data = json.loads(subprocess.check_output([
-                          "ffprobe", "-v", "error", "-show_streams", "-show_format", "-of", "json", str(final)
-                      ], text=True))
-                      video = next(s for s in data["streams"] if s.get("codec_type") == "video")
-                      audio = next((s for s in data["streams"] if s.get("codec_type") == "audio"), None)
-                      print(f"- Final output: **{video['width']} × {video['height']}**")
-                      print(f"- Frame rate: **{video.get('r_frame_rate', 'unknown')}**")
-                      print(f"- Duration: **{data['format'].get('duration', 'unknown')} seconds**")
-                      print(f"- Video: **{video.get('codec_name', 'unknown')}**")
-                      print(f"- Audio: **{audio.get('codec_name') if audio else 'none'}**")
-              else:
-                  print("- Preview frames: **see the uploaded artifact**")
+          meta = json.loads(Path(os.environ["RUNNER_TEMP"], "style.json").read_text()) if Path(os.environ["RUNNER_TEMP"], "style.json").exists() else {}
+          print(f"## {meta.get('style', 'C++ 3D Style')}")
+          print(f"- Style: **#{os.environ.get('STYLE_NUMBER')}**")
+          print(f"- Aspect: **{os.environ.get('ASPECT', 'not resolved')}**")
+          print(f"- Native canvas: **{os.environ.get('WIDTH', '?')} × {os.environ.get('HEIGHT', '?')}**")
+          print(f"- Requested duration: **{os.environ.get('DURATION', '?')} seconds**")
+          print(f"- Expected frames at 24 fps: **{os.environ.get('FRAMES', '?')}**")
+          final = Path("style-output/final/render.mp4")
+          if final.exists():
+              data = json.loads(subprocess.check_output(["ffprobe", "-v", "error", "-show_streams", "-show_format", "-of", "json", str(final)], text=True))
+              video = next(s for s in data["streams"] if s.get("codec_type") == "video")
+              audio = next((s for s in data["streams"] if s.get("codec_type") == "audio"), None)
+              print(f"- Delivered MP4: **{video['width']} × {video['height']}**, **{video.get('r_frame_rate')}**, **{data['format'].get('duration')} s**")
+              print(f"- Audio: **{audio.get('codec_name') if audio else 'none'}**")
           else:
-              print("## Style render")
-              print("The style could not be extracted; inspect the job log.")
+              print("- Preview or failed render: inspect the job log and uploaded artifact.")
           PY
 
-      - name: Upload rendered media and editable C++ source
+      - name: Upload native render and editable C++ source
         if: always()
         uses: actions/upload-artifact@v4
         with:
