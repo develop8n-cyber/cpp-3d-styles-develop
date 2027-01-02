@@ -8,7 +8,7 @@ ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name,Fontname,Fontsize,PrimaryColour,SecondaryColour,OutlineColour,BackColour,Bold,Italic,Underline,StrikeOut,ScaleX,ScaleY,Spacing,Angle,BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV,Encoding
-Style: Default,DejaVu Sans,48,&H00FFFFFF,&H000000FF,&H00101010,&H99000000,0,0,0,0,100,100,1.1,0,1,3,1.5,2,90,90,210,1
+Style: Default,DejaVu Sans,40,&H00FFFFFF,&H000000FF,&H00101010,&H99000000,0,0,0,0,100,100,1.1,0,1,3,1.5,2,90,90,210,1
 Style: EndTitle,DejaVu Sans,68,&H00F3EDE5,&H000000FF,&H00000000,&HAA000000,1,0,0,0,100,100,3,0,1,3,2,5,50,50,0,1
 
 [Events]
@@ -16,8 +16,8 @@ Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text
 Dialogue: 0,0:00:00.55,0:00:04.10,Default,,0,0,0,,Tum 12th floor par rehte ho.
 Dialogue: 0,0:00:04.25,0:00:08.10,Default,,0,0,0,,Raat 2:13 baje lift achanak ruk jaati hai.
 Dialogue: 0,0:00:08.15,0:00:11.85,Default,,0,0,0,,Display par 13 blink karta hai.
-Dialogue: 0,0:00:11.95,0:00:16.70,Default,,0,0,0,,Lekin building mein 13th floor hai hi nahi.
-Dialogue: 0,0:00:16.85,0:00:21.45,Default,,0,0,0,,Darwaaze khulte hain. Corridor tumhare floor jaisa hai.
-Dialogue: 0,0:00:21.55,0:00:25.90,Default,,0,0,0,,Bas ek cheez galat hai... tumhari parchai.
-Dialogue: 0,0:00:26.05,0:00:29.00,Default,,0,0,0,,Woh tumse pehle mud jaati hai.
+Dialogue: 0,0:00:11.95,0:00:16.70,Default,,0,0,0,,Lekin building mein 13th floor\Nhai hi nahi.
+Dialogue: 0,0:00:16.85,0:00:21.45,Default,,0,0,0,,Darwaaze khulte hain.\NCorridor tumhare floor jaisa hai.
+Dialogue: 0,0:00:21.55,0:00:25.90,Default,,0,0,0,,Bas ek cheez galat hai...\Ntumhari parchai.
+Dialogue: 0,0:00:26.05,0:00:29.00,Default,,0,0,0,,Woh tumse pehle\Nmud jaati hai.
 Dialogue: 0,0:00:29.05,0:00:30.00,EndTitle,,0,0,0,,THE 13TH FLOOR
