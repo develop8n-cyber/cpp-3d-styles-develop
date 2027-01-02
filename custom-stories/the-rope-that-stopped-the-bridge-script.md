@@ -4,7 +4,7 @@ Format: 9:16, 1080 × 1920, 24 fps, 45 seconds
 Audio: None. Hinglish captions are burned into the picture, as requested.
 
 ## Original story
-A suspended bamboo bridge is the only crossing into a mountain village. The bridge begins to swing violently while a loaded cart is stranded halfway across. Each jolt pushes the cart closer to the edge. Mira sees that the bridge's main problem is not the deck: one of its supporting ropes has gone slack. She jumps onto the span, winds the loose line around a bamboo capstan and turns a long lever. The cable tightens, but the central bamboo support starts splitting beneath her. The split stops at a swollen node. The capstan holds the tension long enough for the cart to roll toward the far bank. Then the far anchor begins to crack. Mira drops the ratchet lock pin into place, securing the line and stopping the bridge's swing.
+A suspended bamboo bridge is the only crossing into a mountain village. The bridge begins to swing violently while a loaded cart is stranded halfway across. Each jolt pushes the cart closer to the edge. Mira sees that the bridge's main problem is not the deck: one of its supporting ropes has gone slack. She spots the loose support line, jumps onto the span, winds it around a bamboo capstan and turns a long lever. The cable tightens, but the central bamboo support starts splitting beneath her. The split stops at a swollen node. The capstan holds the tension long enough for the cart to roll toward the far bank. Then the far anchor begins to crack. Mira drops the ratchet lock pin into place, securing the line and stopping the bridge's swing.
 
 ## Timed Hinglish captions
 | Time | Caption |
@@ -12,7 +12,7 @@ A suspended bamboo bridge is the only crossing into a mountain village. The brid
 | 0–5s | Ek rassi ne poore gaon ka pul girne se kaise bachaya? |
 | 5–10s | Khaai ke upar bamboo bridge zor se jhul raha tha. |
 | 10–15s | Beech mein loaded cart phans gaya. Har jhatke par woh fisal raha tha. |
-| 15–20s | Mira ne dekha—beam nahi, support rope dheeli thi. |
+| 15–20s | Mira ne loose support rope dekhi aur bridge par jump kiya. |
 | 20–25s | Usne rope bamboo drum par lapeti, phir lever ghumaya. |
 | 25–30s | Rassi tan gayi… lekin central bamboo beam uske neeche phatne laga. |
 | 30–35s | Daraar mote node par ruk gayi. Drum ne tension pakad li. |
