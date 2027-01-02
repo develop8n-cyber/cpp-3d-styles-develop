@@ -265,6 +265,7 @@ jobs:
             --width "$WIDTH" \
             --height "$HEIGHT" \
             --frames "$FRAMES" \
+            --total-frames "$FRAMES" \
             --fps 24 \
             --output style-output/final/story-picture.mp4
           echo "video_path=final/story-picture.mp4" >> "$GITHUB_OUTPUT"
@@ -288,11 +289,12 @@ jobs:
             --height "$HEIGHT" \
             --first-frame "$PREVIEW_FIRST_FRAME" \
             --frames "$PREVIEW_FRAMES" \
+            --total-frames "$FRAMES" \
             --fps 24 \
             --output style-output/final/story-preview.mp4
           echo "video_path=final/story-preview.mp4" >> "$GITHUB_OUTPUT"
 
-      - name: Verify an offset story excerpt (48 frames from timeline frame 24)
+      - name: Verify an offset story excerpt (48 of 168 timeline frames)
         if: ${{ github.event_name == 'push' }}
         env:
           WIDTH: ${{ steps.geometry.outputs.width }}
@@ -308,6 +310,7 @@ jobs:
             --height "$HEIGHT" \
             --first-frame 24 \
             --frames 48 \
+            --total-frames 168 \
             --fps 24 \
             --output "$RUNNER_TEMP/cpp-story-excerpt-smoke.mp4"
           ffmpeg -hide_banner -v error -i "$RUNNER_TEMP/cpp-story-excerpt-smoke.mp4" -f null -
@@ -328,6 +331,7 @@ jobs:
             --width "$WIDTH" \
             --height "$HEIGHT" \
             --frames 168 \
+            --total-frames 168 \
             --fps 24 \
             --output "$RUNNER_TEMP/cpp-story-smoke-7s.mp4"
           ffmpeg -hide_banner -v error -i "$RUNNER_TEMP/cpp-story-smoke-7s.mp4" -f null -
