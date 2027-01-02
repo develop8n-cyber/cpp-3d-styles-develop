@@ -1,0 +1,100 @@
+name: Package The Rope That Stopped the Bridge source and assets
+
+on:
+  push:
+    branches: [story-rope-bridge-216]
+    paths:
+      - ".github/workflows/package-rope-bridge-source.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  package-source:
+    name: Collect complete story code and template 216 source assets
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the exact rendered commit
+        uses: actions/checkout@v4
+
+      - name: Assemble source, assets, build tools and provenance
+        shell: bash
+        run: |
+          set -euo pipefail
+          BUNDLE="the-rope-that-stopped-the-bridge-source"
+          mkdir -p "$BUNDLE/custom-stories"
+          mkdir -p "$BUNDLE/template-216/source-40"
+          mkdir -p "$BUNDLE/build-tools/tools"
+          mkdir -p "$BUNDLE/build-tools/skills/code-to-video-cpp/scripts"
+          mkdir -p "$BUNDLE/.github/workflows"
+
+          cp custom-stories/the-rope-that-stopped-the-bridge.cpp "$BUNDLE/custom-stories/"
+          cp custom-stories/the-rope-that-stopped-the-bridge.ass "$BUNDLE/custom-stories/"
+          cp custom-stories/the-rope-that-stopped-the-bridge-script.md "$BUNDLE/custom-stories/"
+
+          cp skills/code-to-video-cpp/library/source/40/* "$BUNDLE/template-216/source-40/"
+          cp tools/prepare_native_renderer.py "$BUNDLE/build-tools/tools/"
+          cp tools/render_story_cpp.py "$BUNDLE/build-tools/tools/"
+          cp skills/code-to-video-cpp/scripts/styles.py "$BUNDLE/build-tools/skills/code-to-video-cpp/scripts/"
+          cp styles.py "$BUNDLE/build-tools/"
+          cp .github/workflows/render-rope-bridge-216.yml "$BUNDLE/.github/workflows/"
+          cp LICENSE "$BUNDLE/"
+
+          cat > "$BUNDLE/README.md" <<'EOF'
+          # The Rope That Stopped the Bridge — complete source package
+
+          ## Contents
+          - custom-stories/: original story-specific C++ renderer, ASS captions and story/script notes.
+          - template-216/source-40/: exact style-library source directory for style recipe #216 / code 40d. The d take is selected by the original style entry point in main.cpp.
+          - build-tools/: native renderer preparation/render scripts and the style-library CLI wrapper/source used by the repository's render workflow.
+          - .github/workflows/: exact successful GitHub Actions workflow used for the rendered story.
+          - LICENSE: upstream repository licence.
+
+          ## Which files were authored for this story?
+          The custom bridge deck, support ropes, bamboo capstan/drum, cart, ratchet lock, camera timeline, story text and captions are in custom-stories/.
+
+          ## Which pieces are reused from template #216?
+          The Dancer / Mira character rig and its performance code are in template-216/source-40/silk.hpp; the Reed bamboo geometry and split/node mechanics are in bamboo.hpp; the valley, mountain, atmospheric and environment construction are in valley.hpp; the base C++ rasterizer, camera, lighting and materials are in studio.hpp.
+
+          The source adaptation retimes the existing character performance. It does not claim that the character model, rig or its underlying animation system was invented for this story.
+
+          ## Rendering
+          This package is a source/asset handoff, not a self-contained replacement for the full upstream repository. The supplied workflow expects the original repository structure and its style-library data. For a byte-for-byte reproduction of the successful run, use the same repository branch and the provided workflow. The render is 1080x1920, 24 fps, 45 seconds, H.264, silent.
+
+          ## Provenance
+          Repository: develop8n-cyber/cpp-3d-styles-develop
+          Branch: story-rope-bridge-216
+          Style: #216 — Split bamboo thunder
+          Style code: 40d
+          Render commit: 4819562d51c3973eed7145aeb1aad8da7aa04290
+          Successful workflow run: 53296170690
+          EOF
+
+          cat > "$BUNDLE/MANIFEST.txt" <<EOF
+          Project: The Rope That Stopped the Bridge
+          Style: #216 — Split bamboo thunder
+          Style code: 40d
+          Repository: develop8n-cyber/cpp-3d-styles-develop
+          Branch: story-rope-bridge-216
+          Source/render commit: 4819562d51c3973eed7145aeb1aad8da7aa04290
+          Workflow run: 53296170690
+          Package commit: $(git rev-parse HEAD)
+          Output: 1080x1920, 24 fps, 45 seconds, 1080 frames, H.264, no audio
+          EOF
+
+          (
+            cd "$BUNDLE"
+            find . -type f ! -name SHA256SUMS.txt -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS.txt
+          )
+          zip -qr "$BUNDLE.zip" "$BUNDLE"
+          sha256sum "$BUNDLE.zip" > "$BUNDLE.zip.sha256"
+
+      - name: Upload source package
+        uses: actions/upload-artifact@v4
+        with:
+          name: the-rope-that-stopped-the-bridge-complete-source
+          path: |
+            the-rope-that-stopped-the-bridge-source.zip
+            the-rope-that-stopped-the-bridge-source.zip.sha256
+          if-no-files-found: error
+          retention-days: 14
