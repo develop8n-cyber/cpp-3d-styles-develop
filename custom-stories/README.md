@@ -12,7 +12,7 @@ story-render WIDTH HEIGHT FIRST_FRAME FRAME_COUNT
 
 It must write exactly one packed RGB24 frame to standard output for every requested frame, in row-major order, with no headers or separators. It may write diagnostics to standard error. The renderer runs at 24 fps.
 
-For a 45-second story, the workflow passes 1,080 frames. Use the frame index to drive the entire authored timeline. For example, use `t = float(first_frame + local_frame) / 24.0f` for seconds, or normalise it against the requested total frame count where appropriate. Do not reuse a six-second sample's `frame / 143` timing without redesigning the action: beyond the original interval it may freeze, loop incorrectly or lose beats.
+For a 45-second story, the full render covers 1,080 frames. A story-preview request may pass any in-range excerpt, such as first frame 432 and count 120 for a five-second sample beginning at second 18. Use the absolute frame index to drive the entire authored timeline. For example, use `t = float(first_frame + local_frame) / 24.0f` for seconds, or normalise it against the requested total frame count where appropriate. The excerpt renderer must not reset the story clock to zero; frame 432 must look exactly like frame 432 in the eventual full film. Do not reuse a six-second sample's `frame / 143` timing without redesigning the action: beyond the original interval it may freeze, loop incorrectly or lose beats.
 
 ## Native portrait is a camera and staging requirement
 
@@ -31,7 +31,9 @@ The workflow verifies the encoded dimensions and exact frame count, but artistic
 2. Read its `recipe.json`, README and the C++ entry point.
 3. Include the selected style's headers in the new source where useful. The workflow automatically adds the extracted style source directory to the compiler include path.
 4. Keep the original catalogue source unchanged. Put the adapted story's own C++ code here.
-5. Preview the hardest moment in motion, revise, then render the full timeline through GitHub Actions.
+5. Run **story-preview** with the full timeline duration, a start second, and a 1–30 second excerpt.
+6. Review the native-resolution MP4, revise the scene, and repeat the excerpt preview if needed.
+7. Once the excerpt and composition are approved, run **full-video** for the complete timeline through GitHub Actions.
 
 ## Audio
 
