@@ -1,0 +1,31 @@
+name: Package complete rope bridge source — template 216
+
+on:
+  push:
+    branches: [story-rope-bridge-216]
+    paths:
+      - "source-package/**"
+      - ".github/workflows/package-rope-bridge-source-216.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  package-source:
+    name: Bundle complete C++ source and template 216 assets
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out project branch
+        uses: actions/checkout@v4
+      - name: Create source archive
+        run: |
+          set -euo pipefail
+          zip -qr The-Rope-That-Stopped-the-Bridge-216-SOURCE.zip source-package
+          unzip -l The-Rope-That-Stopped-the-Bridge-216-SOURCE.zip
+      - name: Upload complete source and asset bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: the-rope-that-stopped-the-bridge-216-source
+          path: The-Rope-That-Stopped-the-Bridge-216-SOURCE.zip
+          if-no-files-found: error
+          retention-days: 30
