@@ -83,7 +83,7 @@ jobs:
       STYLE_NUMBER: ${{ github.event_name == 'push' && '503' || inputs.style_number || '503' }}
       RENDER_MODE: ${{ github.event_name == 'push' && 'full-video' || inputs.render_mode || 'preview' }}
       PREVIEW_FRAMES: ${{ inputs.preview_frames || '0,72,143' }}
-      RESOLUTION: ${{ github.event_name == 'push' && '576x1024' || inputs.resolution || '1080x1920' }}
+      RESOLUTION: ${{ github.event_name == 'push' && '1080x1920' || inputs.resolution || '1080x1920' }}
       DURATION_SECONDS: ${{ github.event_name == 'push' && '6' || inputs.duration_seconds || '6' }}
       STORY_CPP_PATH: ${{ inputs.story_cpp_path || '' }}
       AUDIO_PATH: ${{ inputs.audio_path || '' }}
