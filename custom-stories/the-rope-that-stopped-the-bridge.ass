@@ -10,11 +10,11 @@ YCbCr Matrix: TV.709
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
 Style: Caption,DejaVu Sans,47,&H00F8F3E8,&H000000FF,&HAA101711,&H90000000,-1,0,0,0,100,100,0,0,1,4,1,2,94,94,265,1
-Style: Title,DejaVu Sans,65,&H0037D8F3,&H000000FF,&HAA101711,&H90000000,-1,0,0,0,100,100,0,0,1,5,2,8,80,80,125,1
+Style: Title,DejaVu Sans,60,&H0037D8F3,&H000000FF,&HAA101711,&H90000000,-1,0,0,0,100,100,0,0,1,5,2,8,80,80,125,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
-Dialogue: 1,0:00:00.00,0:00:03.80,Title,,0,0,0,,THE ROPE THAT STOPPED THE BRIDGE
+Dialogue: 1,0:00:00.00,0:00:03.80,Title,,0,0,0,,ONE ROPE. ONE BRIDGE.
 Dialogue: 0,0:00:00.00,0:00:05.00,Caption,,0,0,0,,Ek rassi ne poore gaon ka pul\\Ngirne se kaise bachaya?
 Dialogue: 0,0:00:05.00,0:00:10.00,Caption,,0,0,0,,Khaai ke upar bamboo bridge\\Nzor se jhul raha tha.
 Dialogue: 0,0:00:10.00,0:00:15.00,Caption,,0,0,0,,Beech mein loaded cart phans gaya.\\NHar jhatke par woh fisal raha tha.
