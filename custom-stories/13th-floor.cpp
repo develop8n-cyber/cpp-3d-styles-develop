@@ -259,6 +259,7 @@ void scene(Stage& s,float t,int frame) {
     float tilt=.012f+.07f*ease(18,23,t)-.06f*ease(27,29,t);
     float cameraZ=min(2700.f,heroZ+2550.f);
     float cameraX=42*sn(t*.41f)+((t>7.5f&&t<10.f)?12*sn(t*17):0);
+    float cameraScale=1.48f;
     V eye,focus;
     if(t<10.2f) {
         eye={cameraX,1640,2700};
@@ -268,11 +269,14 @@ void scene(Stage& s,float t,int frame) {
         focus={-90*heroTurn,1510,heroZ-2050};
     } else {
         // Retreat into the lift for the last image; keep the wrong shadow in the mirror.
-        eye={260,1650,2700};
-        focus={0,1540,-350};
+        // Offset the final view so the protagonist stays left of the visible
+        // side mirror; the wider lens keeps both in the portrait composition.
+        eye={600,1650,2700};
+        focus={300,1540,-350};
+        cameraScale=.9f;
         tilt=-.025f;
     }
-    s.cam=View(s.W,s.H,eye,focus,1.48f,Y+X*tilt);
+    s.cam=View(s.W,s.H,eye,focus,cameraScale,Y+X*tilt);
     V lampPos={-850,2700,1200};
     s.shadows(768,lampPos,{0,1100,-4700},1.05f);
     Lighting light{s};
