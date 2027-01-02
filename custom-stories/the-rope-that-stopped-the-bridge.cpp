@@ -38,6 +38,19 @@ constexpr std::array<CameraKey, 9> CAMERA{{
 float ease(float a, float b, float t) { return S(a, b, t); }
 float arch(float u) { return 4.0f * u * (1.0f - u); }
 
+float animationAt(float seconds) {
+    constexpr std::array<std::array<float, 2>, 8> keys{{
+        {{0.0f, 0.0f}}, {{5.0f, 3.0f}}, {{10.0f, 23.0f}}, {{20.0f, 53.0f}},
+        {{25.0f, 72.0f}}, {{30.0f, 87.0f}}, {{35.0f, 105.0f}}, {{45.0f, 143.0f}}
+    }};
+    std::size_t i = 0;
+    while (i + 1 < keys.size() && seconds > keys[i + 1][0]) ++i;
+    const auto& a = keys[i];
+    const auto& b = keys[std::min(i + 1, keys.size() - 1)];
+    const float u = b[0] > a[0] ? S(a[0], b[0], seconds) : 0.0f;
+    return mix(a[1], b[1], u);
+}
+
 CameraKey cameraAt(float seconds) {
     std::size_t i = 0;
     while (i + 1 < CAMERA.size() && seconds > CAMERA[i + 1].time) ++i;
@@ -284,7 +297,7 @@ void farAnchor(Stage& s, float seconds, float tight) {
 
 void scene(Stage& s, float seconds) {
     const float tight = ease(18.0f, 29.0f, seconds);
-    const float anim = ANIM_END * std::clamp(seconds / DURATION, 0.0f, 1.0f);
+    const float anim = animationAt(seconds);
     s.t = anim;
 
     Valley valley(s);
@@ -424,8 +437,7 @@ int main(int argc, char** argv) {
     for (int i = 0; i < count; ++i) {
         const int frame = first + i;
         const float seconds = float(frame) / rope_bridge::FPS;
-        const float stageTime = rope_bridge::ANIM_END
-            * std::clamp(seconds / rope_bridge::DURATION, 0.0f, 1.0f);
+        const float stageTime = rope_bridge::animationAt(seconds);
         Stage stage(width, height, 1, stageTime, 'd');
         rope_bridge::scene(stage, seconds);
         stage.emit();
