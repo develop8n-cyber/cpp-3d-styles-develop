@@ -39,13 +39,14 @@ void digit(Stage& s, float cx, float cy, float z, int value, float scale, V colo
 }
 
 void floorDisplay(Stage& s, float t, float flicker) {
-    box(s,{0,2940,-220},{260,150,24},gray(17),STEEL,2);
-    box(s,{0,2940,-190},{235,126,7},gray(5),LAMP,2);
+    // Mounted above the left door leaf, on the camera-facing side of the door.
+    box(s,{-650,2750,70},{270,112,17},gray(17),STEEL,2);
+    box(s,{-650,2750,89},{245,95,5},gray(5),LAMP,2);
     int floor=(t>7.1f && t<28.1f)?13:12;
     V glow=LED*(.52f+.48f*flicker);
-    digit(s,-55,2940,-180,floor/10,1.12f,glow);
-    digit(s,55,2940,-180,floor%10,1.12f,glow);
-    if(flicker>.2f) s.egg({0,2835,-178},{5,5,2},glow,LAMP,8,5);
+    digit(s,-705,2750,101,floor/10,1.12f,glow);
+    digit(s,-595,2750,101,floor%10,1.12f,glow);
+    if(flicker>.2f) s.egg({-650,2652,101},{5,5,2},glow,LAMP,8,5);
 }
 
 void cabin(Stage& s) {
@@ -77,8 +78,9 @@ void cabin(Stage& s) {
 
 void elevatorDoors(Stage& s, float t) {
     float opening=ease(10.2f,12.3f,t)*(1-ease(26.25f,27.65f,t));
-    // The closed doors sit flush; when they split, the corridor behind them is revealed.
-    panel(s,{0,1500,-80},X*1060,Y*1500,gray(108),STEEL,18,24);
+    // A backing slab is visible only while the doors are shut. Keeping it after
+    // the doors slide apart would occlude the entire corridor and hide the reveal.
+    if(opening<0.02f) panel(s,{0,1500,-80},X*1060,Y*1500,gray(108),STEEL,18,24);
     float shift=opening*690;
     box(s,{-380-shift,1500,-23},{382,1450,52},gray(38),STEEL,5);
     box(s,{ 380+shift,1500,-23},{382,1450,52},gray(44),STEEL,5);
