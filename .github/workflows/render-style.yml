@@ -1,7 +1,7 @@
 name: Render a C++ 3D Style
 
 on:
-  # Run a small preview automatically when this workflow is first added or changed.
+  # A push to this workflow runs a full portrait + audio-mux smoke test.
   push:
     branches: [main]
     paths:
@@ -27,13 +27,36 @@ on:
         type: string
         default: "0,72,143"
       width:
-        description: "Output width (height is 16:9)"
+        description: "C++ source render width"
         required: true
         type: choice
         options:
           - "512"
           - "1024"
         default: "1024"
+      aspect_ratio:
+        description: "Final MP4 layout"
+        required: true
+        type: choice
+        options:
+          - portrait
+          - landscape
+        default: portrait
+      audio_path:
+        description: "Optional repository-relative audio file path, e.g. assets/audio/narration.wav"
+        required: false
+        type: string
+        default: ""
+      audio_gain:
+        description: "Audio volume multiplier (0.0 to 2.0)"
+        required: true
+        type: number
+        default: 1.0
+      test_audio_tone:
+        description: "Add a temporary test tone to verify audio muxing (testing only)"
+        required: true
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -44,14 +67,18 @@ concurrency:
 
 jobs:
   render:
-    name: Extract, compile and render selected style
+    name: Extract, compile, render and prepare final MP4
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
       STYLE_NUMBER: ${{ inputs.style_number || '503' }}
-      RENDER_MODE: ${{ inputs.render_mode || 'preview' }}
+      RENDER_MODE: ${{ github.event_name == 'push' && 'full-video' || inputs.render_mode || 'preview' }}
       PREVIEW_FRAMES: ${{ inputs.preview_frames || '0,72,143' }}
       WIDTH: ${{ inputs.width || '1024' }}
+      ASPECT_RATIO: ${{ inputs.aspect_ratio || 'portrait' }}
+      AUDIO_PATH: ${{ inputs.audio_path || '' }}
+      AUDIO_GAIN: ${{ github.event_name == 'push' && '1.0' || inputs.audio_gain }}
+      TEST_AUDIO_TONE: ${{ github.event_name == 'push' || inputs.test_audio_tone }}
 
     steps:
       - name: Check out style library
@@ -82,11 +109,38 @@ jobs:
           fi
 
           if [[ "$WIDTH" != "512" && "$WIDTH" != "1024" ]]; then
-            echo "::error::Width must be 512 or 1024."
+            echo "::error::Source width must be 512 or 1024."
+            exit 1
+          fi
+
+          if [[ "$ASPECT_RATIO" != "portrait" && "$ASPECT_RATIO" != "landscape" ]]; then
+            echo "::error::Aspect ratio must be portrait or landscape."
+            exit 1
+          fi
+
+          if [[ "$RENDER_MODE" != "preview" && "$RENDER_MODE" != "full-video" ]]; then
+            echo "::error::Render mode must be preview or full-video."
+            exit 1
+          fi
+
+          if ! python3 - "$AUDIO_GAIN" <<'PY'
+          import sys
+          try:
+              gain = float(sys.argv[1])
+          except ValueError:
+              raise SystemExit(1)
+          raise SystemExit(0 if 0.0 <= gain <= 2.0 else 1)
+          PY
+          then
+            echo "::error::Audio gain must be a number between 0.0 and 2.0."
             exit 1
           fi
 
           if [[ "$RENDER_MODE" == "preview" ]]; then
+            if [[ -n "$AUDIO_PATH" || "$TEST_AUDIO_TONE" == "true" ]]; then
+              echo "::error::Audio is added to full-video renders; choose full-video mode."
+              exit 1
+            fi
             if ! [[ "$PREVIEW_FRAMES" =~ ^[0-9]+(,[0-9]+)*$ ]]; then
               echo "::error::Preview frames must be comma-separated integers, for example 0,72,143."
               exit 1
@@ -120,23 +174,54 @@ jobs:
           bash run.sh --width "$WIDTH" --preview "$PREVIEW_FRAMES"
           find src -type f -path '*/scratch/*.png' -print
 
-      - name: Render complete six-second video
+      - name: Render complete catalogue study
         if: ${{ env.RENDER_MODE == 'full-video' }}
+        id: render_video
         working-directory: style-output
         run: |
           set -euo pipefail
           bash run.sh --width "$WIDTH"
-          find . -type f -name '*.mp4' -print -quit | grep -q . || {
-            echo "::error::Renderer completed without producing an MP4."
+          VIDEO_PATH="$(find clips -type f -name '*.mp4' -print -quit)"
+          if [[ -z "$VIDEO_PATH" || ! -s "$VIDEO_PATH" ]]; then
+            echo "::error::Renderer completed without producing an MP4 under clips/."
             exit 1
-          }
-          find . -type f -name '*.mp4' -print
+          fi
+          echo "video_path=$VIDEO_PATH" >> "$GITHUB_OUTPUT"
+          ls -lh "$VIDEO_PATH"
+
+      - name: Finalize vertical or landscape MP4 and add optional audio
+        if: ${{ env.RENDER_MODE == 'full-video' }}
+        env:
+          VIDEO_PATH: ${{ steps.render_video.outputs.video_path }}
+        run: |
+          set -euo pipefail
+          args=(
+            --video "style-output/$VIDEO_PATH"
+            --output "style-output/final/render.mp4"
+            --aspect-ratio "$ASPECT_RATIO"
+            --audio-gain "$AUDIO_GAIN"
+          )
+          if [[ -n "$AUDIO_PATH" ]]; then
+            args+=(--audio-path "$AUDIO_PATH")
+          fi
+          if [[ "$TEST_AUDIO_TONE" == "true" ]]; then
+            args+=(--test-tone)
+          fi
+          python3 tools/finalize_render.py "${args[@]}"
+
+      - name: Decode and verify the finished MP4
+        if: ${{ env.RENDER_MODE == 'full-video' }}
+        run: |
+          set -euo pipefail
+          test -s style-output/final/render.mp4
+          ffmpeg -hide_banner -v error -i style-output/final/render.mp4 -f null -
+          echo "Final MP4 decoded without errors."
 
       - name: Write run summary
         if: always()
         run: |
           python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
-          import json, os
+          import json, os, subprocess
           from pathlib import Path
           p = Path("style-output/recipe.json")
           if p.exists():
@@ -144,9 +229,22 @@ jobs:
               print(f"## {style.get('style', 'C++ 3D Style')}")
               print(f"- Style number: **{style.get('number', os.environ.get('STYLE_NUMBER'))}**")
               print(f"- Render mode: **{os.environ.get('RENDER_MODE')}**")
-              print(f"- Output width: **{os.environ.get('WIDTH')} px**")
-              print("- Frame rate: **24 fps**")
-              print("- Full-video output is silent; the source study has no audio track.")
+              print(f"- Source render width: **{os.environ.get('WIDTH')} px**")
+              if os.environ.get("RENDER_MODE") == "full-video":
+                  final = Path("style-output/final/render.mp4")
+                  if final.exists():
+                      data = json.loads(subprocess.check_output([
+                          "ffprobe", "-v", "error", "-show_streams", "-show_format", "-of", "json", str(final)
+                      ], text=True))
+                      video = next(s for s in data["streams"] if s.get("codec_type") == "video")
+                      audio = next((s for s in data["streams"] if s.get("codec_type") == "audio"), None)
+                      print(f"- Final output: **{video['width']} × {video['height']}**")
+                      print(f"- Frame rate: **{video.get('r_frame_rate', 'unknown')}**")
+                      print(f"- Duration: **{data['format'].get('duration', 'unknown')} seconds**")
+                      print(f"- Video: **{video.get('codec_name', 'unknown')}**")
+                      print(f"- Audio: **{audio.get('codec_name') if audio else 'none'}**")
+              else:
+                  print("- Preview frames: **see the uploaded artifact**")
           else:
               print("## Style render")
               print("The style could not be extracted; inspect the job log.")
