@@ -272,18 +272,19 @@ jobs:
 
       - name: Render a selected excerpt from the custom story timeline
         id: story_preview
-        if: ${{ env.RENDER_MODE == 'story-preview' }}
+        if: ${{ env.RENDER_MODE == 'story-preview' || github.event_name == 'push' }}
         env:
           WIDTH: ${{ steps.geometry.outputs.width }}
           HEIGHT: ${{ steps.geometry.outputs.height }}
           PREVIEW_FIRST_FRAME: ${{ steps.geometry.outputs.preview_first_frame }}
           PREVIEW_FRAMES: ${{ steps.geometry.outputs.preview_frames }}
           FRAMES: ${{ steps.geometry.outputs.frames }}
+          STORY_PREVIEW_SOURCE: ${{ github.event_name == 'push' && 'custom-stories/pipeline-smoke.cpp' || env.STORY_CPP_PATH }}
           STYLE_CODE: ${{ steps.style.outputs.style_code }}
         run: |
           set -euo pipefail
           python3 tools/render_story_cpp.py \
-            --source "$STORY_CPP_PATH" \
+            --source "$STORY_PREVIEW_SOURCE" \
             --style-root style-output \
             --style-code "$STYLE_CODE" \
             --width "$WIDTH" \
@@ -374,6 +375,11 @@ jobs:
             test -s style-output/final/render.mp4
             ffmpeg -hide_banner -v error -i style-output/final/render.mp4 -f null -
             echo "Final native-aspect MP4 decoded without errors."
+            if [[ "$GITHUB_EVENT_NAME" == "push" ]]; then
+              test -s style-output/final/story-preview.mp4
+              ffmpeg -hide_banner -v error -i style-output/final/story-preview.mp4 -f null -
+              echo "Story-preview workflow path decoded without errors."
+            fi
           fi
 
       - name: Write run summary
