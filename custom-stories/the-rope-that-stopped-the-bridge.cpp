@@ -230,7 +230,7 @@ void cart(Stage& s, float seconds, float tight) {
 
     for (float axle : {-31.0f, 31.0f}) {
         for (float side : {-1.0f, 1.0f}) {
-            const V wheel(x + axle, y - 19.0f, z + side * 35.0f);
+            const V wheel(axle, -19.0f, side * 35.0f);
             s.egg(wheel, {15.0f, 16.0f, 5.7f},
                   rgb(0x30251e), WOOD, 23, 15);
             s.egg(wheel + V(0, 0, side * 5.4f),
