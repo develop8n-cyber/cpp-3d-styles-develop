@@ -245,13 +245,15 @@ void scene(Stage& s,float t,int frame) {
     // A second, almost lost silhouette remains in the mirror after the doors close.
     if(t>27.4f) {
         float fade=ease(27.4f,29.2f,t);
-        Frame mirror=vertical({920,0,1450},Y,X);
-        V p=mirror(0,0,0);
-        s.egg(p+Y*1760,{100,140,7},gray(8)*fade,LAMP,22,16,mirror);
-        s.egg(p+Y*1220,{130,330,7},gray(8)*fade,LAMP,22,16,mirror);
+        // The mirror's reflective face points into the cabin (-X). Build every
+        // reflected body part in its local plane so none of the limbs drift off it.
+        Frame mirror=vertical({920,0,1450},Y,-X);
+        auto M=[&](float x,float y,float depth=14.f){return mirror(x,y,depth);};
+        s.egg(M(0,1760),{100,140,7},gray(8)*fade,LAMP,22,16,mirror);
+        s.egg(M(0,1220),{130,330,7},gray(8)*fade,LAMP,22,16,mirror);
         for(float d:{-1.f,1.f}) {
-            s.stick(p+V(d*120,1450,9),p+V(d*205,1110,9),23,gray(8)*fade,LAMP,11);
-            s.stick(p+V(d*72,980,9),p+V(d*95,90,9),27,gray(8)*fade,LAMP,11);
+            s.stick(M(d*120,1450),M(d*205,1110),23,gray(8)*fade,LAMP,11);
+            s.stick(M(d*72,980),M(d*95,90),27,gray(8)*fade,LAMP,11);
         }
     }
     float tilt=.012f+.07f*ease(18,23,t)-.06f*ease(27,29,t);
