@@ -23,6 +23,7 @@ on:
         type: choice
         options:
           - preview
+          - story-preview
           - full-video
         default: preview
       preview_frames:
@@ -42,10 +43,20 @@ on:
           - "1280x720"
         default: "1080x1920"
       duration_seconds:
-        description: "Requested story duration at 24 fps (catalogue studies are fixed at 6 seconds)"
+        description: "Full story timeline duration at 24 fps (catalogue studies are fixed at 6 seconds)"
         required: true
         type: number
         default: 6
+      preview_start_seconds:
+        description: "For story-preview: start time within the full custom story timeline"
+        required: true
+        type: number
+        default: 0
+      preview_duration_seconds:
+        description: "For story-preview: excerpt length in whole seconds (1–30)"
+        required: true
+        type: number
+        default: 5
       story_cpp_path:
         description: "Optional adapted C++ story source under custom-stories/; required for durations other than 6 seconds"
         required: false
@@ -85,6 +96,8 @@ jobs:
       PREVIEW_FRAMES: ${{ inputs.preview_frames || '0,72,143' }}
       RESOLUTION: ${{ github.event_name == 'push' && '1080x1920' || inputs.resolution || '1080x1920' }}
       DURATION_SECONDS: ${{ github.event_name == 'push' && '6' || inputs.duration_seconds || '6' }}
+      PREVIEW_START_SECONDS: ${{ inputs.preview_start_seconds || '0' }}
+      PREVIEW_DURATION_SECONDS: ${{ inputs.preview_duration_seconds || '5' }}
       STORY_CPP_PATH: ${{ inputs.story_cpp_path || '' }}
       AUDIO_PATH: ${{ inputs.audio_path || '' }}
       AUDIO_GAIN: ${{ inputs.audio_gain || '1.0' }}
@@ -131,8 +144,8 @@ jobs:
           if not duration.is_integer() or not 1 <= duration <= 180:
               raise SystemExit("Duration must be a whole number from 1 to 180 seconds.")
           mode = os.environ["RENDER_MODE"]
-          if mode not in {"preview", "full-video"}:
-              raise SystemExit("Render mode must be preview or full-video.")
+          if mode not in {"preview", "story-preview", "full-video"}:
+              raise SystemExit("Render mode must be preview, story-preview or full-video.")
           story = os.environ["STORY_CPP_PATH"].strip()
           audio = os.environ["AUDIO_PATH"].strip()
           test_tone = os.environ["TEST_AUDIO_TONE"].lower() == "true"
@@ -146,8 +159,22 @@ jobs:
                   "add its adapted C++ timeline under custom-stories/ and set story_cpp_path. "
                   "The workflow will not silently return a six-second clip."
               )
+          preview_start = float(os.environ["PREVIEW_START_SECONDS"])
+          preview_duration = float(os.environ["PREVIEW_DURATION_SECONDS"])
+          if not preview_start.is_integer() or preview_start < 0:
+              raise SystemExit("Preview start must be a whole number of seconds, zero or greater.")
+          if not preview_duration.is_integer() or not 1 <= preview_duration <= 30:
+              raise SystemExit("Story preview duration must be a whole number from 1 to 30 seconds.")
+          preview_end = preview_start + preview_duration
           if mode == "preview" and (story or duration != 6 or audio or test_tone):
-              raise SystemExit("Preview mode is for silent six-second catalogue style checks. Use full-video for story/audio renders.")
+              raise SystemExit("Preview mode is for silent six-second catalogue style checks.")
+          if mode == "story-preview":
+              if not story:
+                  raise SystemExit("Story-preview mode requires story_cpp_path.")
+              if preview_end > duration:
+                  raise SystemExit("The selected story preview range extends beyond duration_seconds.")
+              if audio or test_tone:
+                  raise SystemExit("Story-preview mode is silent. Add audio in full-video mode.")
           if audio and test_tone:
               raise SystemExit("Choose either a repository audio file or the test tone, not both.")
           if (audio or test_tone) and mode != "full-video":
@@ -158,11 +185,17 @@ jobs:
           if not 0 <= gain <= 2:
               raise SystemExit("Audio gain must be between 0.0 and 2.0.")
           frames = int(duration * 24)
+          preview_first_frame = int(preview_start * 24)
+          preview_frames = int(preview_duration * 24)
           print(f"width={width}")
           print(f"height={height}")
           print(f"aspect={aspect}")
           print(f"frames={frames}")
           print(f"duration={duration:g}")
+          print(f"preview_first_frame={preview_first_frame}")
+          print(f"preview_frames={preview_frames}")
+          print(f"preview_start={preview_start:g}")
+          print(f"preview_duration={preview_duration:g}")
           print(f"story_mode={'true' if story else 'false'}")
           PY
 
@@ -235,6 +268,50 @@ jobs:
             --output style-output/final/story-picture.mp4
           echo "video_path=final/story-picture.mp4" >> "$GITHUB_OUTPUT"
 
+      - name: Render a selected excerpt from the custom story timeline
+        id: story_preview
+        if: ${{ env.RENDER_MODE == 'story-preview' }}
+        env:
+          WIDTH: ${{ steps.geometry.outputs.width }}
+          HEIGHT: ${{ steps.geometry.outputs.height }}
+          PREVIEW_FIRST_FRAME: ${{ steps.geometry.outputs.preview_first_frame }}
+          PREVIEW_FRAMES: ${{ steps.geometry.outputs.preview_frames }}
+          STYLE_CODE: ${{ steps.style.outputs.style_code }}
+        run: |
+          set -euo pipefail
+          python3 tools/render_story_cpp.py \
+            --source "$STORY_CPP_PATH" \
+            --style-root style-output \
+            --style-code "$STYLE_CODE" \
+            --width "$WIDTH" \
+            --height "$HEIGHT" \
+            --first-frame "$PREVIEW_FIRST_FRAME" \
+            --frames "$PREVIEW_FRAMES" \
+            --fps 24 \
+            --output style-output/final/story-preview.mp4
+          echo "video_path=final/story-preview.mp4" >> "$GITHUB_OUTPUT"
+
+      - name: Verify an offset story excerpt (48 frames from timeline frame 24)
+        if: ${{ github.event_name == 'push' }}
+        env:
+          WIDTH: ${{ steps.geometry.outputs.width }}
+          HEIGHT: ${{ steps.geometry.outputs.height }}
+          STYLE_CODE: ${{ steps.style.outputs.style_code }}
+        run: |
+          set -euo pipefail
+          python3 tools/render_story_cpp.py \
+            --source custom-stories/pipeline-smoke.cpp \
+            --style-root style-output \
+            --style-code "$STYLE_CODE" \
+            --width "$WIDTH" \
+            --height "$HEIGHT" \
+            --first-frame 24 \
+            --frames 48 \
+            --fps 24 \
+            --output "$RUNNER_TEMP/cpp-story-excerpt-smoke.mp4"
+          ffmpeg -hide_banner -v error -i "$RUNNER_TEMP/cpp-story-excerpt-smoke.mp4" -f null -
+          echo "Offset story excerpt passed: frames 24–71 rendered as 48 native portrait frames."
+
       - name: Verify a seven-second custom C++ timeline (168 frames)
         if: ${{ github.event_name == 'push' }}
         env:
@@ -279,12 +356,19 @@ jobs:
           python3 tools/finalize_render.py "${args[@]}"
 
       - name: Decode and verify the finished MP4
-        if: ${{ env.RENDER_MODE == 'full-video' }}
+        if: ${{ env.RENDER_MODE == 'full-video' || env.RENDER_MODE == 'story-preview' }}
         run: |
           set -euo pipefail
           test -s style-output/final/render.mp4
-          ffmpeg -hide_banner -v error -i style-output/final/render.mp4 -f null -
-          echo "Final native-aspect MP4 decoded without errors."
+          if [[ "$RENDER_MODE" == "story-preview" ]]; then
+            preview="style-output/final/story-preview.mp4"
+            test -s "$preview"
+            ffmpeg -hide_banner -v error -i "$preview" -f null -
+            echo "Native-aspect story excerpt decoded without errors."
+          else
+            ffmpeg -hide_banner -v error -i style-output/final/render.mp4 -f null -
+            echo "Final native-aspect MP4 decoded without errors."
+          fi
 
       - name: Write run summary
         if: always()
@@ -306,14 +390,18 @@ jobs:
           print(f"- Requested duration: **{os.environ.get('DURATION', '?')} seconds**")
           print(f"- Expected frames at 24 fps: **{os.environ.get('FRAMES', '?')}**")
           final = Path("style-output/final/render.mp4")
-          if final.exists():
-              data = json.loads(subprocess.check_output(["ffprobe", "-v", "error", "-show_streams", "-show_format", "-of", "json", str(final)], text=True))
+          preview = Path("style-output/final/story-preview.mp4")
+          delivered = final if final.exists() else preview if preview.exists() else None
+          if delivered:
+              data = json.loads(subprocess.check_output(["ffprobe", "-v", "error", "-show_streams", "-show_format", "-of", "json", str(delivered)], text=True))
               video = next(s for s in data["streams"] if s.get("codec_type") == "video")
               audio = next((s for s in data["streams"] if s.get("codec_type") == "audio"), None)
               print(f"- Delivered MP4: **{video['width']} × {video['height']}**, **{video.get('r_frame_rate')}**, **{data['format'].get('duration')} s**")
               print(f"- Audio: **{audio.get('codec_name') if audio else 'none'}**")
+              if delivered == preview:
+                  print("- Story excerpt MP4: **selected timeline range, silent preview**")
           else:
-              print("- Preview or failed render: inspect the job log and uploaded artifact.")
+              print("- Catalogue still preview or failed render: inspect the job log and uploaded artifact.")
           PY
 
       - name: Upload native render and editable C++ source
