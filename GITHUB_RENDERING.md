@@ -7,7 +7,10 @@ The Actions workflow renders the C++ scene at the requested canvas dimensions. I
 1. Open the repository's **Actions** tab.
 2. Select **Render a C++ 3D Style**, then click **Run workflow**.
 3. Choose a style number from **1 to 630**.
-4. Choose **preview** for selected stills or **full-video** for the complete six-second catalogue study.
+4. Choose one of the render modes:
+   - **preview** — selected still frames from a catalogue style.
+   - **story-preview** — a short excerpt from an adapted custom story's full timeline.
+   - **full-video** — the complete six-second catalogue study or the full custom story.
 5. Select a native canvas:
    - 576 × 1024 or 720 × 1280 for faster portrait tests.
    - 1080 × 1920 for final 9:16 portrait output.
@@ -16,20 +19,21 @@ The Actions workflow renders the C++ scene at the requested canvas dimensions. I
 
 The C++ renderer receives the selected width and height before it draws any frames. Portrait and landscape are not post-render aspect conversions. A style whose source cannot render the requested canvas fails rather than falling back to blurred padding.
 
-## Render an original story longer than six seconds
+## Preview and render an original story longer than six seconds
 
-Catalogue samples are fixed at 144 frames, six seconds at 24 fps. They are visual references, not finished long-form stories. The workflow will reject a duration other than six seconds unless you supply an adapted C++ story renderer.
+Catalogue samples are fixed at 144 frames, six seconds at 24 fps. They are visual references, not finished long-form stories. The workflow rejects a custom-story duration other than six seconds unless you supply an adapted C++ story renderer.
 
 1. Create a C++ source file under `custom-stories/` (start from the chosen style's extracted C++ files and recipe).
 2. Implement the render contract described in [custom-stories/README.md](custom-stories/README.md).
 3. Commit the source file to this repository.
-4. Start the workflow in **full-video** mode.
-5. Set **duration_seconds** to the intended length (1–180 seconds).
+4. Run the workflow in **story-preview** mode first.
+5. Set **duration_seconds** to the complete story timeline (1–180 seconds).
 6. Set **story_cpp_path** to the committed file, for example `custom-stories/my-story.cpp`.
-7. Select the intended native resolution and optional audio file.
-8. Download the final MP4 and editable C++ source from the artifact.
+7. Set **preview_start_seconds** and **preview_duration_seconds** to choose a 1–30 second excerpt inside that timeline.
+8. Review the downloaded `final/story-preview.mp4` at the intended native resolution.
+9. After the excerpt looks right, run **full-video** with the same story source and full duration. Add narration/music there if needed.
 
-For example, a 45-second story at 24 fps is rendered as 1,080 frames. The workflow compiles the custom story renderer, passes the chosen width, height, first-frame index and frame count, and verifies the exact number of frames and duration. It cannot silently substitute the six-second catalogue clip.
+For example, a 45-second story at 24 fps is a 1,080-frame timeline. To inspect the part from second 18 to second 23, set a five-second story preview starting at 18 seconds. The tool compiles the C++ renderer and asks it for the exact absolute frame range 432–551, producing a five-second MP4 of 120 frames. It does not restart the scene at frame zero or alter the timeline clock. The full render still covers the full 1,080 frames.
 
 ## Audio
 
