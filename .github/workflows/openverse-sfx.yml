@@ -1,0 +1,51 @@
+name: Openverse SFX
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Search for SFX or download a previously selected Openverse audio ID
+        type: choice
+        required: true
+        default: search
+        options:
+          - search
+          - download
+      query:
+        description: Search phrase (used when mode is search)
+        type: string
+        required: false
+        default: ""
+      audio_id:
+        description: Openverse audio UUID (used when mode is download)
+        type: string
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  openverse:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout project
+        uses: actions/checkout@v4
+
+      - name: Run shared Openverse SFX action
+        id: openverse
+        uses: develop8n-cyber/openverse-sfx-action@v1
+        with:
+          query: ${{ inputs.mode == 'search' && inputs.query || '' }}
+          audio-id: ${{ inputs.mode == 'download' && inputs.audio_id || '' }}
+          output-dir: openverse-output
+          licenses: cc0,pdm,by
+
+      - name: Upload Openverse results and license manifest
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: openverse-sfx-${{ github.run_number }}
+          path: openverse-output/
+          if-no-files-found: warn
+          retention-days: 7
