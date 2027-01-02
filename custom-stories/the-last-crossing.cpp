@@ -134,9 +134,13 @@ void scene(Stage& s, float seconds) {
                  Y + X * camera.tilt);
     s.shadows(960, {-261, 553, -330}, {-22, 49, 0}, 0.63f);
 
-    s.grid(14, 17, WALL, white, 1, 1, [](float u, float v) {
-        return V(10231.0f * u - 5538.0f,
-                 5711.0f * v - 3421.0f, -4765.0f);
+    s.grid(18, 22, WALL, white, 1, 1, [](float u, float v) {
+        // This is an intentionally oversized atmospheric backplate. The
+        // original catalogue study used a landscape camera; the portrait
+        // story camera travels much farther, so the stock plane left black
+        // voids at the top and bottom of the vertical frame.
+        return V(32000.0f * u - 16000.0f,
+                 24000.0f * v - 12000.0f, -4765.0f);
     });
 
     valley.peaks();
