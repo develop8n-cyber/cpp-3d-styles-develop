@@ -40,6 +40,8 @@ jobs:
           audio-id: ${{ inputs.mode == 'download' && inputs.audio_id || '' }}
           output-dir: openverse-output
           licenses: cc0,pdm,by
+          client-id: ${{ secrets.OPENVERSE_CLIENT_ID }}
+          client-secret: ${{ secrets.OPENVERSE_CLIENT_SECRET }}
 
       - name: Upload Openverse results and license manifest
         if: always()
